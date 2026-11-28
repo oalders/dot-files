@@ -42,7 +42,7 @@ if ! is there apt; then
     exit 0
 else
 
-    debounce 12 h sudo apt-get update -q
+    debounce 12 h sudo apt-get update -q -o DPkg::Lock::Timeout=600
 
     packages=(
         age

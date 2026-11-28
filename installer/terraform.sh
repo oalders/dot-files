@@ -26,33 +26,48 @@ fi
 keyring=/etc/apt/keyrings/hashicorp.gpg
 sources_list=/etc/apt/sources.list.d/hashicorp.list
 
+# Bump on a HashiCorp key rotation (apt fails with NO_PUBKEY); never trust
+# whatever the URL serves, since that would let a compromised host sign packages.
+key_fpr=D55C0D1AC78A8D8126CB631CFC9CA96ACA026560
+
+apt_get=(sudo apt-get -q -o DPkg::Lock::Timeout=600)
+
+fpr_of() {
+    gpg --show-keys --with-colons "$1" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }'
+}
+
 set -x
 
 # Missing from minimal images such as the Docker test's ubuntu.
 if ! is there gpg || ! is there lsb_release; then
-    sudo apt-get install -y -q --no-install-recommends gnupg lsb-release
+    "${apt_get[@]}" install -y --no-install-recommends gnupg lsb-release
 fi
 
-# Re-fetch every run: HashiCorp rotates its signing key, and a stale keyring
-# breaks every apt-get update with NO_PUBKEY.
 need_update=false
-new_key=$(mktemp)
-trap 'rm -f "$new_key"' EXIT
-curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor >"$new_key"
-if ! cmp -s "$new_key" "$keyring"; then
+
+if [[ ! -s $keyring || $(fpr_of "$keyring") != "$key_fpr" ]]; then
+    new_key=$(mktemp)
+    trap 'rm -f "$new_key"' EXIT
+    curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor >"$new_key"
+    if [[ $(fpr_of "$new_key") != "$key_fpr" ]]; then
+        echo "HashiCorp key is $(fpr_of "$new_key"), expected $key_fpr; refusing" >&2
+        exit 1
+    fi
     sudo install -m 0755 -d /etc/apt/keyrings
     sudo install -m 0644 "$new_key" "$keyring"
     need_update=true
 fi
 
-if [[ ! -s $sources_list ]]; then
-    echo "deb [signed-by=$keyring] https://apt.releases.hashicorp.com $(lsb_release -cs) main" |
-        sudo tee "$sources_list" >/dev/null
+source_line="deb [signed-by=$keyring] https://apt.releases.hashicorp.com $(lsb_release -cs) main"
+if [[ ! -f $sources_list || $(<"$sources_list") != "$source_line" ]]; then
+    echo "$source_line" | sudo tee "$sources_list" >/dev/null
     need_update=true
 fi
 
-if [[ $need_update == true ]]; then
-    sudo apt-get update -q
+# Also covers an earlier run whose apt-get update failed after the repo was set up.
+# Captured, not piped to grep -q: an early grep exit fails the pipe under pipefail.
+if [[ $need_update == true || $(apt-cache policy terraform) != *'Candidate: '[0-9]* ]]; then
+    "${apt_get[@]}" update
 fi
 
-sudo apt-get install -y -q --no-install-recommends terraform
+"${apt_get[@]}" install -y --no-install-recommends terraform
