@@ -33,16 +33,25 @@ if ! is there gpg || ! is there lsb_release; then
     sudo apt-get install -y -q --no-install-recommends gnupg lsb-release
 fi
 
-if [[ ! -f $keyring ]]; then
+# Re-fetch every run: HashiCorp rotates its signing key, and a stale keyring
+# breaks every apt-get update with NO_PUBKEY.
+need_update=false
+new_key=$(mktemp)
+trap 'rm -f "$new_key"' EXIT
+curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor >"$new_key"
+if ! cmp -s "$new_key" "$keyring"; then
     sudo install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://apt.releases.hashicorp.com/gpg |
-        sudo gpg --dearmor -o "$keyring"
-    sudo chmod a+r "$keyring"
+    sudo install -m 0644 "$new_key" "$keyring"
+    need_update=true
 fi
 
-if [[ ! -f $sources_list ]]; then
+if [[ ! -s $sources_list ]]; then
     echo "deb [signed-by=$keyring] https://apt.releases.hashicorp.com $(lsb_release -cs) main" |
         sudo tee "$sources_list" >/dev/null
+    need_update=true
+fi
+
+if [[ $need_update == true ]]; then
     sudo apt-get update -q
 fi
 

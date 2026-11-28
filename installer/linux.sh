@@ -82,7 +82,9 @@ else
         packages+=(gnome-keyring)
     fi
 
-    sudo apt-get install -y -q --no-install-recommends --autoremove "${packages[@]}"
+    # Wait out unattended-upgrades rather than failing on the dpkg lock.
+    sudo apt-get install -y -q -o DPkg::Lock::Timeout=600 \
+        --no-install-recommends --autoremove "${packages[@]}"
 
     # bashrc sets LC_TIME=en_GB.UTF-8 only when this locale exists.
     if ! locale -a | grep -qix 'en_GB\.utf-\?8'; then
