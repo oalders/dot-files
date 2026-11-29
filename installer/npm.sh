@@ -27,6 +27,18 @@ if is os name eq linux && is there apt && is user sudoer; then
     debounce 1 d sudo npm install -g npm@latest
 fi
 
+# fnm's shims precede node_modules/.bin on PATH, so each fnm node's bundled
+# npm is what actually runs. npmrc's global prefix would send -g installs to
+# ~/.npm-packages instead, hence --prefix. Old nodes may reject npm@latest.
+if is there fnm; then
+    for v in $(fnm list | awk '$2 ~ /^v/ {print $2}'); do
+        node_bin=$(fnm exec --using="$v" node -p process.execPath)
+        node_prefix=$(dirname "$(dirname "$node_bin")")
+        debounce 1 d fnm exec --using="$v" npm install -g --prefix "$node_prefix" npm@latest ||
+            echo "Could not upgrade npm for fnm node $v" >&2
+    done
+fi
+
 debounce --local 1 d npm install npm@latest
 debounce --local 1 d npm install
 
