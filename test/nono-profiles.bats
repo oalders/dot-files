@@ -334,6 +334,7 @@ SYMLINKS="$SCRIPT_DIR/installer/symlinks.sh"
 # an enforcement detail, not a reason to declare a wider grant.) Pin the
 # narrow key so a well-meaning "fix" doesn't silently broaden it (#1022).
 # The one bind grant is the sandbox-local private-server dir (#1144).
+# Each connect-only dir carries the send-keys tradeoff, so pin the full set.
 @test "oalders-core.json uses the narrow unix_socket_dir key, not a wider one" {
     run jq empty "$NONO_DIR/oalders-core.json"
     [ "$status" -eq 0 ]
@@ -343,6 +344,8 @@ SYMLINKS="$SCRIPT_DIR/installer/symlinks.sh"
                      .unix_socket_subtree_bind,
                      .unix_socket_bind)[]?] == [])
           and ([$fs[] | .unix_socket_dir_bind[]?] == ["$WORKDIR/.tmp/tmux"])
+          and ([$fs[] | .unix_socket_dir[]?]
+               == ["/tmp/tmux-1000", "/tmp/tmux-501"])
     ' "$NONO_DIR/oalders-core.json"
     [ "$status" -eq 0 ]
 }

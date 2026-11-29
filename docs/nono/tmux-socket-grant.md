@@ -19,9 +19,9 @@ worked there only because of the fail-open gap.
 It beats `unix_socket` on an exact path because the socket filename varies by
 tmux server instance, and beats the `unix_socket_subtree*` and `*_bind` variants
 because on the host socket dir it grants `connect()` only — no `bind()`, no
-declared subtree. `nono why`
-suggests `--allow-file`, which is neither sufficient nor necessary. Hardcoded to
-UID 1000 like the `/tmp/claude-1000` entry; bump if the account's UID changes.
+declared subtree. `nono why` suggests `--allow-file`, which is neither
+sufficient nor necessary. Hardcoded to UID 1000 like the `/tmp/claude-1000`
+entry; bump if the account's UID changes.
 
 ## Two caveats the key name undersells
 
@@ -51,8 +51,8 @@ The same tradeoff covers macOS, where `platform_overrides.macos` adds
 ## Sandbox-local private server (#1144)
 
 `filesystem.unix_socket_dir_bind: ["$WORKDIR/.tmp/tmux"]` lets a session run its
-own tmux server to drive TUIs. It never touches the host tmux server, so there
-is no `send-keys` escape.
+own tmux server to drive TUIs. It is separate from the host tmux server and adds
+no new `send-keys` path into host panes.
 
 ```bash
 tmux -S "$PWD/.tmp/tmux/<name>" new-session -d
