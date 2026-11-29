@@ -4,7 +4,7 @@ Background for the tmux socket grants in `oalders-core.json`: `unix_socket_dir`
 on the host socket dir (`/tmp/tmux-1000`, plus `/tmp/tmux-501` on macOS) and
 `unix_socket_dir_bind` on the sandbox-local `$WORKDIR/.tmp/tmux`.
 
-## Why it's needed
+## Why the host grant is needed
 
 Since nono 0.74.0 a sandboxed process cannot `connect()` to the tmux control
 socket, so `tmux display-message` fails with `Permission denied` and any
