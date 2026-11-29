@@ -309,6 +309,14 @@ SYMLINKS="$SCRIPT_DIR/installer/symlinks.sh"
     [ "$status" -eq 0 ]
 }
 
+# macOS runs as UID 501, so the Linux entry matches nothing there; same
+# accepted send-keys tradeoff as #1022 (#1144).
+@test "oalders-core.json grants the macOS tmux control socket directory" {
+    run jq -e '.platform_overrides.macos.filesystem.unix_socket_dir == ["/tmp/tmux-501"]' \
+        "$NONO_DIR/oalders-core.json"
+    [ "$status" -eq 0 ]
+}
+
 # Host shells' PATH runs through /run/user/1000/fnm_multishells, so a grant
 # there (or on a parent) would let the sandbox repoint host node/npm (#1062).
 @test "no nono profile grants anything under /run/user" {

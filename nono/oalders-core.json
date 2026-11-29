@@ -68,5 +68,14 @@
       "~/.bashrc",
       "~/dot-files/bashrc"
     ]
+  },
+  "platform_overrides": {
+    "macos": {
+      "filesystem": {
+        "unix_socket_dir": [
+          "/tmp/tmux-501"
+        ]
+      }
+    }
   }
 }

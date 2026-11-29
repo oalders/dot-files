@@ -45,6 +45,9 @@ every sandboxed session inherits it. Accepted on the grounds that the panes in
 question are our own; revisit by moving it to a narrow opt-in sibling profile if
 that stops being true.
 
+The same tradeoff covers macOS, where `platform_overrides.macos` adds
+`/tmp/tmux-501` (UID 501 hardcoded) (#1144).
+
 ## Sandbox-local private server (#1144)
 
 `filesystem.unix_socket_dir_bind: ["$WORKDIR/.tmp/tmux"]` lets a session run its
