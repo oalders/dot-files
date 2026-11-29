@@ -37,7 +37,7 @@ RUN curl -sL -o /tmp/nodesource_setup.sh https://deb.nodesource.com/setup_24.x &
 
 # Go (needed for gopls, goimports, staticcheck, golangci-lint)
 RUN ARCH="$(dpkg --print-architecture)" && \
-    curl -sL "https://go.dev/dl/go1.24.1.linux-${ARCH}.tar.gz" | tar -C /usr/local -xz
+    curl -sL "https://go.dev/dl/go1.27.4.linux-${ARCH}.tar.gz" | tar -C /usr/local -xz
 ENV PATH="/usr/local/go/bin:${PATH}"
 
 # Non-root user matching host UID/GID.
