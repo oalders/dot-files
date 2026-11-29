@@ -32,8 +32,11 @@ fi
 # ~/.npm-packages instead, hence --prefix. Old nodes may reject npm@latest.
 if is there fnm; then
     for v in $(fnm list | awk '$2 ~ /^v/ {print $2}'); do
-        node_bin=$(fnm exec --using="$v" node -p process.execPath)
-        node_prefix=$(dirname "$(dirname "$node_bin")")
+        if ! node_bin=$(fnm exec --using="$v" node -p process.execPath) || [[ -z $node_bin ]]; then
+            echo "Could not resolve fnm node $v" >&2
+            continue
+        fi
+        node_prefix=${node_bin%/bin/node}
         debounce 1 d fnm exec --using="$v" npm install -g --prefix "$node_prefix" npm@latest ||
             echo "Could not upgrade npm for fnm node $v" >&2
     done
