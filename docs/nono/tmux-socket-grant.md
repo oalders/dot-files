@@ -1,7 +1,8 @@
-# The tmux control-socket grant (`unix_socket_dir`)
+# The tmux socket grants (`unix_socket_dir`, `unix_socket_dir_bind`)
 
-Background for `filesystem.unix_socket_dir: ["/tmp/tmux-1000"]` in
-`oalders-core.json`.
+Background for the tmux socket grants in `oalders-core.json`: `unix_socket_dir`
+on the host socket dir (`/tmp/tmux-1000`, plus `/tmp/tmux-501` on macOS) and
+`unix_socket_dir_bind` on the sandbox-local `$WORKDIR/.tmp/tmux`.
 
 ## Why it's needed
 
@@ -46,7 +47,7 @@ question are our own; revisit by moving it to a narrow opt-in sibling profile if
 that stops being true.
 
 The same tradeoff covers macOS, where `platform_overrides.macos` adds
-`/tmp/tmux-501` (UID 501 hardcoded) (#1144).
+`/tmp/tmux-501` (UID 501 hardcoded, #1144).
 
 ## Sandbox-local private server (#1144)
 
