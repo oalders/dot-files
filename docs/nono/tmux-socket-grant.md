@@ -18,7 +18,8 @@ worked there only because of the fail-open gap.
 
 It beats `unix_socket` on an exact path because the socket filename varies by
 tmux server instance, and beats the `unix_socket_subtree*` and `*_bind` variants
-because it grants `connect()` only — no `bind()`, no declared subtree. `nono why`
+because on the host socket dir it grants `connect()` only — no `bind()`, no
+declared subtree. `nono why`
 suggests `--allow-file`, which is neither sufficient nor necessary. Hardcoded to
 UID 1000 like the `/tmp/claude-1000` entry; bump if the account's UID changes.
 
@@ -43,3 +44,19 @@ running unsandboxed shells — a sandbox escape. It lives in `oalders-core`, so
 every sandboxed session inherits it. Accepted on the grounds that the panes in
 question are our own; revisit by moving it to a narrow opt-in sibling profile if
 that stops being true.
+
+## Sandbox-local private server (#1144)
+
+`filesystem.unix_socket_dir_bind: ["$WORKDIR/.tmp/tmux"]` lets a session run its
+own tmux server to drive TUIs. It never touches the host tmux server, so there
+is no `send-keys` escape.
+
+```bash
+tmux -S "$PWD/.tmp/tmux/<name>" new-session -d
+```
+
+- The socket must be a direct child of that dir; one directly under `$TMPDIR`
+  is still denied.
+- `bin/nn` creates the dir, since a nono grant can't.
+- Known limit: macOS caps `sun_path` at 104 bytes, so a very deep worktree path
+  can make the socket path too long.

@@ -251,8 +251,8 @@ fi
 # Worktree-local scratch dir for $TMPDIR. Tools that honor TMPDIR (mktemp,
 # Python tempfile, Perl File::Temp, gh, gnupg, etc.) will write here instead
 # of /tmp, which keeps transient state inside --allow-cwd and out of the
-# shared /tmp namespace.
-mkdir -p .tmp/cache
+# shared /tmp namespace. .tmp/tmux: a nono grant can't create its dir (#1144).
+mkdir -p .tmp/cache .tmp/tmux
 
 # The toolsmith plugin's tools repo; a nono grant can't create its dir.
 mkdir -p "$HOME/.local/share/toolsmith"
