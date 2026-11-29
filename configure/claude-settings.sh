@@ -97,12 +97,12 @@ set_env_key CLAUDE_CODE_DISABLE_1M_CONTEXT 1
 # when we actually land on a version that reads this.
 set_env_key CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS 5
 
-# Allowlist the models offered by /model, --model, ANTHROPIC_MODEL and resume,
-# which keeps Fable out of the picker. Experimental: unverified whether this key
-# is honored; harmless if ignored since it only narrows an allowlist. The pinned
-# opus id below is listed explicitly so it matches the allowlist exactly rather
-# than relying on the "opus" family alias, which resolves to the newest Opus.
-set_key availableModels '["claude-opus-4-8","claude-mythos-5-1","opus","sonnet","haiku"]'
+# Allowlist the models offered by /model, --model, ANTHROPIC_MODEL and resume.
+# Experimental: unverified whether this key is honored; harmless if ignored
+# since it only narrows an allowlist. The pinned opus id below is listed
+# explicitly so it matches the allowlist exactly rather than relying on the
+# "opus" family alias, which resolves to the newest Opus.
+set_key availableModels '["claude-opus-4-8","claude-mythos-5-1","claude-fable-5-2","opus","sonnet","haiku"]'
 
 # availableModels only filters the /model picker; this is what adds Mythos to it.
 set_env_key ANTHROPIC_CUSTOM_MODEL_OPTION claude-mythos-5-1
