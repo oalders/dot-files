@@ -107,9 +107,9 @@ maybe_install oalders/is
 maybe_install oalders/terminal-time
 # fnm-linux.zip is x86_64-only, but ubi will pick it on any Linux arch.
 if is os name eq linux && is arch eq arm64; then
-    maybe_install Schniz/fnm --matching arm64
+    maybe_install Schniz/fnm --matching arm64 --tag v1.39.0
 else
-    maybe_install Schniz/fnm
+    maybe_install Schniz/fnm --tag v1.39.0
 fi
 # Without a default, fnm errors on every cd outside a project with a Node pin.
 if is there fnm && ! fnm list | grep -q default; then
