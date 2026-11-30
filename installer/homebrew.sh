@@ -22,6 +22,13 @@ fi
 set -x
 brew config
 brew update -v
+# fnm supplies node now (installer/npm.sh); remove it before brew upgrade
+# rebuilds it. jsonlint was its only dependent here.
+for formula in jsonlint node; do
+    if brew list "$formula" &>/dev/null; then
+        brew uninstall "$formula" || true
+    fi
+done
 brew upgrade
 
 # brew cleanup causes some failures on GitHub around OpenSSL. Those

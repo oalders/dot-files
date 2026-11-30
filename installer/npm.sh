@@ -30,7 +30,7 @@ fi
 # macOS takes Node from fnm's prebuilt binaries, not Homebrew, whose node lags
 # and on macOS past bottle support rebuilds llvm from source to upgrade.
 if is os name eq darwin && is there fnm; then
-    debounce 1 d fnm install --lts
+    fnm install --lts
     fnm default lts-latest
     eval "$(fnm env --shell bash)"
 fi
