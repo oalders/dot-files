@@ -104,6 +104,7 @@ maybe_install kubernetes-sigs/kustomize
 maybe_install mgdm/htmlq
 maybe_install oalders/clodhopper
 maybe_install oalders/is
+maybe_install oalders/terminal-time
 # fnm-linux.zip is x86_64-only, but ubi will pick it on any Linux arch.
 if is os name eq linux && is arch eq arm64; then
     maybe_install Schniz/fnm --matching arm64
