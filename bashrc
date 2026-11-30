@@ -289,7 +289,7 @@ fi
 add_path ~/dot-files/bin
 posh_me
 
-# Per-project Node from package.json "engines"; system node everywhere else.
+# Per-project Node from package.json "engines"; fnm's default node elsewhere.
 if is there fnm; then
     # No --use-on-cd: its built-in initial `fnm use` prints "Bypassing fnm"
     # on every (re)source, ignoring --log-level. The cd hook lives below.

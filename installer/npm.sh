@@ -27,6 +27,14 @@ if is os name eq linux && is there apt && is user sudoer; then
     debounce 1 d sudo npm install -g npm@latest
 fi
 
+# macOS takes Node from fnm's prebuilt binaries, not Homebrew, whose node lags
+# and on macOS past bottle support rebuilds llvm from source to upgrade.
+if is os name eq darwin && is there fnm; then
+    debounce 1 d fnm install --lts
+    fnm default lts-latest
+    eval "$(fnm env --shell bash)"
+fi
+
 # fnm's shims precede node_modules/.bin on PATH, so each fnm node's bundled
 # npm is what actually runs. npmrc's global prefix would send -g installs to
 # ~/.npm-packages instead, hence --prefix. Old nodes may reject npm@latest.
