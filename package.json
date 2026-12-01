@@ -18,26 +18,26 @@
   "homepage": "https://github.com/oalders/dot-files#readme",
   "dependencies": {
     "@johnnymorganz/stylua-bin": "^2.6.0",
-    "@playwright/mcp": "0.0.83",
+    "@playwright/mcp": "0.0.86",
     "@xmldom/xmldom": ">=0.9.12",
     "acorn": "^8.19.0",
-    "ansi-regex": ">=6.5.0",
+    "ansi-regex": ">=6.6.0",
     "bash-language-server": "^5.8.1",
     "bats": "^1.13.0",
     "diff-lockfiles": "^1.5.0",
-    "eslint": "^10.13.0",
+    "eslint": "^10.16.0",
     "fixjson": "^1.1.2",
     "markdownlint": "^0.42.2",
-    "markdownlint-cli": "^0.50.0",
+    "markdownlint-cli": "^0.50.1",
     "mcp-hub": "^4.2.1",
     "normalize-url": "^10.0.0",
     "npm": "^12.2.3",
-    "prettier": "^3.9.10",
-    "tree-sitter-cli": "^0.27.1",
+    "prettier": "^3.10.1",
+    "tree-sitter-cli": "^0.27.2",
     "typescript": "^7.0.2",
     "underscore": "^1.13.8",
     "urijs": ">=1.19.11",
-    "ws": "^8.22.0",
+    "ws": "^8.23.1",
     "zod": "^4.6.7"
   },
   "overrides": {
@@ -46,7 +46,7 @@
     }
   },
   "devDependencies": {
-    "opencode-ai": "^1.19.5"
+    "opencode-ai": "^1.19.6"
   },
   "allowScripts": {
     "tree-sitter-cli": true
