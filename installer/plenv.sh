@@ -21,7 +21,7 @@ else
     git clone --branch 1.34 --depth 1 https://github.com/tokuhirom/Perl-Build.git "$my_perl_build_dir"
 fi
 
-perl_version=5.42.2
+perl_version=5.44.0
 
 plenv install $perl_version
 plenv global $perl_version
