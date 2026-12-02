@@ -1,0 +1,24 @@
+#!/usr/bin/env swift
+
+// Turn off a caps lock that the keyboard can't reach: karabiner.json remaps
+// caps_lock to Hyper, so if the lock gets set some other way, no key clears it.
+// The state change can take a moment to show on the LED.
+
+import Foundation
+import IOKit
+import IOKit.hid
+
+var conn: io_connect_t = 0
+let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
+guard IOServiceOpen(svc, mach_task_self_, UInt32(kIOHIDParamConnectType), &conn) == KERN_SUCCESS else {
+    FileHandle.standardError.write("Could not open IOHIDSystem\n".data(using: .utf8)!)
+    exit(1)
+}
+defer { IOServiceClose(conn) }
+
+let result = IOHIDSetModifierLockState(conn, Int32(kIOHIDCapsLockState), false)
+guard result == KERN_SUCCESS else {
+    FileHandle.standardError.write("IOHIDSetModifierLockState failed: \(result)\n".data(using: .utf8)!)
+    exit(1)
+}
+print("caps lock off")
