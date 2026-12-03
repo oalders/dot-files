@@ -55,8 +55,11 @@ echo "$v"'
 @test "distro nodejs is never purged" {
     NODEJS_VERSION=18.19.1+dfsg-6ubuntu5 run --separate-stderr bash "$SCRIPT_DIR/installer/npm.sh"
     [ "$status" -eq 0 ]
-    run ! grep -q '^NodeSource' <<<"$stderr"
     run ! grep -q '^sudo' "$LOG"
+
+    IS_SUDOER_STATUS=1 NODEJS_VERSION=18.19.1+dfsg-6ubuntu5 run --separate-stderr bash "$SCRIPT_DIR/installer/npm.sh"
+    [ "$status" -eq 0 ]
+    run ! grep -q '^NodeSource' <<<"$stderr"
 }
 
 @test "no nodejs package means no sudo" {
