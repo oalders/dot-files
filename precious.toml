@@ -1,8 +1,8 @@
 exclude = [ ".tmp/**" ]
 
-# Shell scripts: anything in bin/ that isn't Perl or AppleScript, plus rc files
-# that have a shell shebang. test/precious-coverage.bats fails on any script
-# this misses.
+# Shell scripts: anything in bin/ that isn't Perl, AppleScript or Swift, plus
+# rc files that have a shell shebang. test/precious-coverage.bats fails on any
+# script this misses.
 [commands.shfmt]
 type = "both"
 include = [
@@ -15,7 +15,7 @@ include = [
     "bin/*",
     "ssh/rc",
 ]
-exclude = [ "bin/*.pl", "bin/*.scpt", "bin/gh" ]
+exclude = [ "bin/*.pl", "bin/*.scpt", "bin/caps-lock-off", "bin/gh" ]
 cmd = [ "shfmt" ]
 # Style comes from editorconfig; any formatting flag here would override it.
 lint_flags = "-d"
@@ -35,7 +35,7 @@ include = [
     "bin/*",
     "ssh/rc",
 ]
-exclude = [ "bin/*.pl", "bin/*.scpt", "bin/gh" ]
+exclude = [ "bin/*.pl", "bin/*.scpt", "bin/caps-lock-off", "bin/gh" ]
 cmd = [ "shellcheck", "-x" ]
 ok_exit_codes = [0]
 lint_failure_exit_codes = [1]

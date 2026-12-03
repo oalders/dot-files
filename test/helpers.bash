@@ -158,3 +158,8 @@ setup_submodule_feature_worktree() {
     git -C "$WORKTREE_DIR" push -q -u origin feature
     cd "$WORKTREE_DIR" || return
 }
+
+# Write a 1x1 RGBA PNG to the given path.
+png_fixture() {
+    echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' | base64 -d >"$1"
+}
