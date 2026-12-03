@@ -12,9 +12,15 @@ setup() {
     for cmd in curl apt-get npm debounce; do
         stub_command "$cmd" "echo \"$cmd \$*\" >>\"\$LOG\""
     done
-    stub_command is '[[ "$*" != "os name eq darwin" ]]'
+    stub_command is 'case "$*" in
+    "os name eq darwin") exit 1 ;;
+    "user sudoer") exit "${IS_SUDOER_STATUS:-0}" ;;
+esac'
     stub_command sudo 'echo "sudo $*" >>"$LOG"'
-    stub_command dpkg-query 'echo "${NODEJS_VERSION:-24.15.0-1nodesource1}"'
+    # An empty NODEJS_VERSION means nodejs isn't installed.
+    stub_command dpkg-query 'v=${NODEJS_VERSION-24.15.0-1nodesource1}
+[[ -n $v ]] || exit 1
+echo "$v"'
     stub_command fnm 'echo "fnm $*" >>"$LOG"; [[ $1 != install ]] || exit "${FNM_INSTALL_STATUS:-0}"'
     cd "$BATS_TEST_TMPDIR" || return
     mkdir -p node_modules/.bin
@@ -26,8 +32,16 @@ setup() {
     run bash "$SCRIPT_DIR/installer/npm.sh"
     [ "$status" -eq 0 ]
     grep -qx 'sudo apt-get purge -y nodejs' "$LOG"
-    grep -q '^sudo rm -f .*/etc/apt/sources.list.d/nodesource.sources' "$LOG"
-    run ! grep -q -e curl -e 'sudo -E bash' "$LOG"
+    rm_line=" $(grep '^sudo rm -f ' "$LOG") "
+    for path in /etc/apt/sources.list.d/nodesource.sources \
+        /etc/apt/sources.list.d/nodesource.list \
+        /usr/share/keyrings/nodesource.gpg \
+        /etc/apt/keyrings/nodesource.gpg \
+        /etc/apt/preferences.d/nodejs \
+        /etc/apt/preferences.d/nsolid; do
+        [[ $rm_line == *" $path "* ]] || return 1
+    done
+    run ! grep -Evx 'sudo (apt-get purge -y nodejs|rm -f .*)' <(grep '^sudo' "$LOG")
 }
 
 @test "failed fnm install leaves nodejs in place" {
@@ -38,6 +52,18 @@ setup() {
 
 @test "distro nodejs is never purged" {
     NODEJS_VERSION=18.19.1+dfsg-6ubuntu5 run bash "$SCRIPT_DIR/installer/npm.sh"
+    [ "$status" -eq 0 ]
+    run ! grep -q '^sudo' "$LOG"
+}
+
+@test "no nodejs package means no sudo" {
+    NODEJS_VERSION='' run bash "$SCRIPT_DIR/installer/npm.sh"
+    [ "$status" -eq 0 ]
+    run ! grep -q '^sudo' "$LOG"
+}
+
+@test "non-sudoer never runs sudo" {
+    IS_SUDOER_STATUS=1 run bash "$SCRIPT_DIR/installer/npm.sh"
     [ "$status" -eq 0 ]
     run ! grep -q '^sudo' "$LOG"
 }
