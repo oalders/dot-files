@@ -21,10 +21,10 @@ INSTALLERS=(
     ./installer/nvim.sh
     ./configure/vim.sh
     ./configure/tmux.sh
+    ./installer/ubi.sh # fnm, which npm.sh needs
     ./installer/npm.sh
     #    ./installer/cpan.sh
     #    ./installer/cargo.sh
-    ./installer/ubi.sh
     ./installer/oh-my-posh.sh
 )
 
