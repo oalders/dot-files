@@ -31,4 +31,5 @@ setup() {
 
 @test "npx wrapper exits 127 with no other npx on PATH" {
     run -127 env PATH="$wrapper_path" npx cowsay hi
+    [[ $output == *"no npx on PATH besides"* ]]
 }

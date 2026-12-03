@@ -13,7 +13,6 @@ setup() {
         stub_command "$cmd" "echo \"$cmd \$*\" >>\"\$LOG\""
     done
     stub_command is 'case "$*" in
-    "os name eq darwin") exit 1 ;;
     "user sudoer") exit "${IS_SUDOER_STATUS:-0}" ;;
 esac'
     stub_command sudo 'echo "sudo $*" >>"$LOG"'
@@ -47,6 +46,7 @@ echo "$v"'
 @test "failed fnm install leaves nodejs in place" {
     FNM_INSTALL_STATUS=1 run bash "$SCRIPT_DIR/installer/npm.sh"
     [ "$status" -ne 0 ]
+    grep -qx 'fnm install --lts' "$LOG"
     run ! grep -q '^sudo' "$LOG"
 }
 
