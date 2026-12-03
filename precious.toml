@@ -1,8 +1,8 @@
 exclude = [ ".tmp/**" ]
 
-# Shell scripts: anything in bin/ that isn't Perl, AppleScript or Swift, plus rc files
-# that have a shell shebang. test/precious-coverage.bats fails on any script
-# this misses.
+# Shell scripts: anything in bin/ that isn't Perl, AppleScript or Swift, plus
+# rc files that have a shell shebang. test/precious-coverage.bats fails on any
+# script this misses.
 [commands.shfmt]
 type = "both"
 include = [
