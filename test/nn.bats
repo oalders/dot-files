@@ -57,6 +57,13 @@ STUB
     grep -Fxq "NPM_CONFIG_CACHE=$BATS_TEST_TMPDIR/work/.tmp/cache/npm" "$BATS_TEST_TMPDIR/nono-argv"
 }
 
+# oalders-core grants bind() there, but a nono grant can't create the dir (#1144).
+@test "bin/nn creates .tmp/tmux for sandbox-local tmux sockets" {
+    run "$NN"
+    [ "$status" -eq 0 ]
+    [ -d .tmp/tmux ]
+}
+
 # Only fnm gets the redirect (via bashrc): a session-wide XDG_RUNTIME_DIR would
 # move Claude Code's cc-socks messaging socket out of its granted dir (#1062).
 @test "bin/nn injects NN_FNM_RUNTIME_DIR, not XDG_RUNTIME_DIR" {
