@@ -115,6 +115,7 @@ fi
 if is there fnm && ! fnm list | grep -q default; then
     fnm default system
 fi
+maybe_install shssoichiro/oxipng
 maybe_install sigstore/cosign
 maybe_install tummychow/git-absorb
 

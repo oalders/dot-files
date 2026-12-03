@@ -34,6 +34,7 @@ if ! is there apt; then
         jq \
         npm \
         pandoc \
+        pngquant \
         python3-setuptools \
         ripgrep \
         tig \
@@ -61,6 +62,7 @@ else
         luarocks
         pandoc
         pipx
+        pngquant
         python3-pip
         python3-setuptools
         ripgrep
