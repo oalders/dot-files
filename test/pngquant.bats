@@ -2,9 +2,8 @@
 
 load 'helpers.bash'
 
-@test "pngquant compresses a PNG" {
-    [[ $(uname) == Linux ]] || skip "installer/linux.sh installs pngquant on Linux only"
-    command -v pngquant >/dev/null || [[ -n ${GITHUB_ACTIONS:-} ]] || skip "pngquant not installed; run installer/linux.sh"
+@test "pngquant runs on a PNG" {
+    is there pngquant || [[ -n ${GITHUB_ACTIONS:-} ]] || skip "pngquant not installed; run installer/linux.sh or homebrew.sh"
     png_fixture "$BATS_TEST_TMPDIR/in.png"
     run pngquant --output "$BATS_TEST_TMPDIR/out.png" "$BATS_TEST_TMPDIR/in.png"
     [ "$status" -eq 0 ]
