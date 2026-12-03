@@ -7,32 +7,23 @@ source ~/dot-files/bash_functions.sh
 
 set -x
 
-target_version=24
-
-# Minimum full version, not just the major. Recent npm releases refuse to run
-# on older 24.x builds (npm 12 wants ^24.15.0), so a major-only check would
-# leave a stale node in place and every npm command would warn.
-min_version=24.15.0
-if is os name eq linux && is there apt && (! is there node || is cli version node lt $min_version) && is user sudoer; then
-    tmpscript=$(mktemp)
-    trap 'rm -f "$tmpscript"' EXIT
-    curl -sL -o "$tmpscript" https://deb.nodesource.com/setup_$target_version.x
-    sudo -E bash "$tmpscript"
-    sudo apt-get install -y nodejs
-fi
-
-# Shells that don't put ~/dot-files/node_modules/.bin on PATH (e.g. agent
-# sandboxes) get the npm bundled with the nodesource package, which lags.
-if is os name eq linux && is there apt && is user sudoer; then
-    debounce 1 d sudo npm install -g npm@latest
-fi
-
-# macOS takes Node from fnm's prebuilt binaries, not Homebrew, whose node lags
-# and on macOS past bottle support rebuilds llvm from source to upgrade.
-if is os name eq darwin && is there fnm; then
+# Node comes from fnm's prebuilt binaries: Homebrew's node lags (and past bottle
+# support rebuilds llvm), and NodeSource's setup script runs as root.
+if is there fnm; then
     fnm install --lts
     fnm default lts-latest
     eval "$(fnm env --shell bash)"
+    # Only NodeSource's node: a distro nodejs may have dependent packages.
+    if is os name eq linux && is there apt && is user sudoer &&
+        [[ $(dpkg-query -W -f='${Version}' nodejs 2>/dev/null) == *nodesource* ]]; then
+        sudo apt-get purge -y nodejs
+        sudo rm -f /etc/apt/sources.list.d/nodesource.sources \
+            /etc/apt/sources.list.d/nodesource.list \
+            /usr/share/keyrings/nodesource.gpg \
+            /etc/apt/keyrings/nodesource.gpg \
+            /etc/apt/preferences.d/nodejs \
+            /etc/apt/preferences.d/nsolid
+    fi
 fi
 
 # fnm's shims precede node_modules/.bin on PATH, so each fnm node's bundled

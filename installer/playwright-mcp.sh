@@ -9,6 +9,7 @@ set -eu -o pipefail
 # every MCP launch. ~/dot-files/bin is ahead of ~/dot-files/node_modules/.bin in
 # PATH, so the wrapper wins over the npm-installed npx without reordering PATH.
 
+is there fnm && eval "$(fnm env --shell bash)"
 if ! is there npm; then
     echo "npm not in PATH — install node first" >&2
     exit 1
@@ -106,6 +107,11 @@ if [[ "\$*" == *"@playwright/mcp"* ]]; then
     export PLAYWRIGHT_BROWSERS_PATH="\${PLAYWRIGHT_BROWSERS_PATH:-\$HOME/.cache/ms-playwright}"
     exec "$pw_mcp_bin" --browser chromium --headless "\${args[@]}"
 fi
-exec /usr/bin/npx "\$@"
+# Hand everything else to the next npx on PATH (fnm's), skipping this wrapper.
+for bin in \$(type -ap npx); do
+    [[ \$bin -ef "\$0" ]] || exec "\$bin" "\$@"
+done
+echo "npx: no npx on PATH besides \$0" >&2
+exit 127
 EOF
 chmod +x "$npx_bin"

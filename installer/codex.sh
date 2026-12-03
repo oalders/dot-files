@@ -14,6 +14,7 @@ CODEX_VERSION=0.153.4
 
 # Linux and macOS; npm (node) is installed earlier by npm.sh.
 is os name eq linux || is os name eq darwin || exit 0
+is there fnm && eval "$(fnm env --shell bash)"
 is there npm || exit 0
 
 if is there codex && is cli version codex eq "$CODEX_VERSION"; then
