@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # bats run --separate-stderr sets $stderr
 
 load 'helpers.bash'
 bats_require_minimum_version 1.5.0
