@@ -14,15 +14,22 @@ if is there fnm; then
     fnm default lts-latest
     eval "$(fnm env --shell bash)"
     # Only NodeSource's node: a distro nodejs may have dependent packages.
-    if is os name eq linux && is there apt && is user sudoer &&
+    if is os name eq linux && is there apt &&
         [[ $(dpkg-query -W -f='${Version}' nodejs 2>/dev/null) == *nodesource* ]]; then
-        sudo apt-get purge -y nodejs
-        sudo rm -f /etc/apt/sources.list.d/nodesource.sources \
-            /etc/apt/sources.list.d/nodesource.list \
-            /usr/share/keyrings/nodesource.gpg \
-            /etc/apt/keyrings/nodesource.gpg \
-            /etc/apt/preferences.d/nodejs \
-            /etc/apt/preferences.d/nsolid
+        nodesource_files=(/etc/apt/sources.list.d/nodesource.sources
+            /etc/apt/sources.list.d/nodesource.list
+            /usr/share/keyrings/nodesource.gpg
+            /etc/apt/keyrings/nodesource.gpg
+            /etc/apt/preferences.d/nodejs
+            /etc/apt/preferences.d/nsolid)
+        # Passwordless sudo only, so unattended runs never stop at a prompt.
+        if is user sudoer; then
+            sudo apt-get purge -y nodejs
+            sudo rm -f "${nodesource_files[@]}"
+        else
+            echo "NodeSource's nodejs is still installed; remove it with:" \
+                "sudo apt-get purge -y nodejs && sudo rm -f ${nodesource_files[*]}" >&2
+        fi
     fi
 fi
 

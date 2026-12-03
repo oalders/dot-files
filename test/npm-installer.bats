@@ -67,3 +67,10 @@ echo "$v"'
     [ "$status" -eq 0 ]
     run ! grep -q '^sudo' "$LOG"
 }
+
+@test "non-sudoer with NodeSource's nodejs is told how to purge it" {
+    IS_SUDOER_STATUS=1 run --separate-stderr bash "$SCRIPT_DIR/installer/npm.sh"
+    [ "$status" -eq 0 ]
+    grep -q '^NodeSource.*sudo apt-get purge -y nodejs && sudo rm -f .*/etc/apt/preferences.d/nsolid$' <<<"$stderr"
+    run ! grep -q '^sudo' "$LOG"
+}
