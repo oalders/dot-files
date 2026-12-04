@@ -8,10 +8,11 @@ load 'helpers.bash'
 #   DOCKER_COMPOSE_ROWS   file of "<id><TAB><working_dir>" lines returned for
 #                         the compose label query.
 #   DOCKER_WTPATH_ROWS    file of "<id><TAB><path>" lines returned for the
-#                         worktree.path label query, only when `-a` is passed
-#                         (stopped containers must be claimed too).
+#                         worktree.path label query.
 #   DOCKER_DEV_ID         id returned for the `--filter name=...` (bin/dev)
 #                         query; empty => no dev container.
+#   All three container queries return rows only when `-a`/`-aq` is passed
+#   (stopped containers must be claimed too).
 #   DOCKER_RM_LOG         file the stub appends `rm` arguments to, so a test
 #                         can assert exactly which ids were removed.
 #   DOCKER_IMAGE_LOCAL    "1" (default) => `docker image inspect` succeeds, so
@@ -38,7 +39,7 @@ ps)
     label_filter=""; name_filter=""; id_filter=""; all=0
     while [ "$#" -gt 0 ]; do
         case "$1" in
-        -a) all=1 ;;
+        -a | -aq) all=1 ;;
         --filter)
             shift
             case "$1" in
@@ -52,7 +53,7 @@ ps)
         shift
     done
     if [ -n "$name_filter" ]; then
-        [ -n "${DOCKER_DEV_ID:-}" ] && echo "$DOCKER_DEV_ID"
+        [ "$all" = 1 ] && [ -n "${DOCKER_DEV_ID:-}" ] && echo "$DOCKER_DEV_ID"
         exit 0
     fi
     if [ -n "$id_filter" ]; then
@@ -61,7 +62,8 @@ ps)
     fi
     case "$label_filter" in
     com.docker.compose.project.working_dir)
-        [ -f "${DOCKER_COMPOSE_ROWS:-/nonexistent}" ] && cat "$DOCKER_COMPOSE_ROWS"
+        [ "$all" = 1 ] && [ -f "${DOCKER_COMPOSE_ROWS:-/nonexistent}" ] &&
+            cat "$DOCKER_COMPOSE_ROWS"
         ;;
     worktree.path)
         [ "$all" = 1 ] && [ -f "${DOCKER_WTPATH_ROWS:-/nonexistent}" ] &&
@@ -278,6 +280,15 @@ make_real_worktree() {
     # Never reaches the network, and never touches .git.
     [[ "$started" == *"--network none"* ]]
     [[ "$started" == *"-name .git -prune"* ]]
+}
+
+@test "reclaim: still runs when find exits non-zero on an unreadable root-owned dir" {
+    make_real_worktree
+    stub_command find "printf '%s\n' \"\$2/live-mysql-data\"; exit 1"
+    run "$DT" "$WT" feature
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"reclaiming"* ]]
+    [ -s "$RUN_LOG" ]
 }
 
 @test "reclaim: dry-run reports the root-owned paths but starts no container" {
