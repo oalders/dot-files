@@ -36,12 +36,11 @@ provable-ownership bar. A compose network is removed only when BOTH hold: (a)
 its `com.docker.compose.project` label matches a project this worktree owns —
 a project name derived from a matched container, or the compose default project
 (the worktree dir basename normalized as compose stores it) — AND (b) it has
-zero attached containers. The
-zero-attachment guard keeps a shared/in-use network safe and makes re-runs a
-no-op. A network whose `worktree.path` label is the worktree dir or a path under
-it is also a candidate, under the same zero-attachment guard. Since `--dry-run`
-removes no containers, it doesn't list a network whose only attached containers
-are themselves targets.
+zero attached containers. The zero-attachment guard keeps a shared/in-use
+network safe and makes re-runs a no-op. A network whose `worktree.path` label is
+the worktree dir or a path under it is also a candidate, under the same
+zero-attachment guard. Since `--dry-run` removes no containers, it doesn't list
+a network whose only attached containers are themselves targets.
 
 ### Same-basename collision (bounded, accepted)
 

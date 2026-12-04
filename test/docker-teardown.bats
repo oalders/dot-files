@@ -64,7 +64,8 @@ ps)
         [ -f "${DOCKER_COMPOSE_ROWS:-/nonexistent}" ] && cat "$DOCKER_COMPOSE_ROWS"
         ;;
     worktree.path)
-        [ "$all" = 1 ] && [ -f "${DOCKER_WTPATH_ROWS:-/nonexistent}" ] && cat "$DOCKER_WTPATH_ROWS"
+        [ "$all" = 1 ] && [ -f "${DOCKER_WTPATH_ROWS:-/nonexistent}" ] &&
+            cat "$DOCKER_WTPATH_ROWS"
         ;;
     esac
     exit 0
