@@ -70,7 +70,8 @@ wt="${wt%/}"
 # Callers run us before `git worktree remove`, so the dir normally still
 # exists; if it doesn't, fall back to the path as given.
 if [ -d "$wt" ]; then
-    # Never continue with an empty $wt: "$wt"/* would match every container.
+    # Fail loudly, not via a bare set -e exit: an empty $wt would make
+    # "$wt"/* match every container.
     real="$(cd "$wt" && pwd -P)" || {
         echo "docker-teardown: cannot enter $wt" >&2
         exit 1
