@@ -41,8 +41,9 @@ if [[ -z $worktree_path ]]; then
 fi
 
 # Remove docker containers this worktree's session started (bin/dev,
-# docker-compose and worktree.path-labelled). They're children of the docker daemon, not the process
-# tree kill-worktree-procs walks, so they'd otherwise survive teardown.
+# docker-compose and worktree.path-labelled). They're children of the docker
+# daemon, not the process tree kill-worktree-procs walks, so they'd otherwise
+# survive teardown.
 teardown_docker="$(dirname "${BASH_SOURCE[0]}")/docker-teardown"
 if [ -x "$teardown_docker" ]; then
     "$teardown_docker" "$worktree_path" "$branch_name" || true

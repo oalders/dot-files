@@ -4,8 +4,9 @@
 # so `git worktree remove` can delete the tree. Removes only containers whose
 # ownership of this worktree is provable (a compose working_dir or worktree.path
 # label under the worktree, or the exact bin/dev container name), sweeps this
-# worktree's empty compose and worktree.path-labelled networks, then reclaims root-owned files a container wrote into the
-# tree. Session volumes are KEPT. Called by bin/merge-pr and bin/remove-worktree.
+# worktree's empty compose and worktree.path-labelled networks, then reclaims
+# root-owned files a container wrote into the tree. Session volumes are KEPT.
+# Called by bin/merge-pr and bin/remove-worktree.
 #
 # Design and rationale — why provable-ownership over a bare `docker ps` sweep,
 # the network sweep and its same-basename collision, why networks are swept but
@@ -147,9 +148,9 @@ fi
 
 # --- network sweep -------------------------------------------------------
 #
-# Removes only this worktree's own empty compose and worktree.path networks; runs even when no
-# containers matched (the common leak is a `<project>_default` whose containers
-# are long gone). Candidate projects: the matched containers' labels, plus the
+# Removes only this worktree's own empty compose and worktree.path networks;
+# runs even when no containers matched (the common leak is a `<project>_default`
+# whose containers are long gone). Candidate projects: the matched containers' labels, plus the
 # compose default project inferred from the worktree basename (lowercased, chars
 # outside [a-z0-9_-] dropped). Zero-attachment guard below is what makes it
 # safe. Full rationale: docs/nono/docker-teardown.md.
