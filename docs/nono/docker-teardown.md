@@ -19,20 +19,28 @@ A container is a target only when its ownership of *this* worktree is provable:
 - **compose**: the `com.docker.compose.project.working_dir` label is the
   worktree dir or a path under it;
 - **bin/dev**: the container name is exactly `<basename $wt>-<branch>`, which is
-  how `bin/dev` derives it (repo basename + branch, `/` → `-`).
+  how `bin/dev` derives it (repo basename + branch, `/` → `-`);
+- **opt-in label**: a `worktree.path` label is the worktree dir or a path under
+  it. The value must be the absolute, symlink-resolved path (`pwd -P` or
+  `git rev-parse --show-toplevel`): `$wt` is resolved with `pwd -P` and the
+  label is matched as a string.
 
-Ad-hoc `docker run` containers carry no such handle and are left alone, matching
-the "minimize false positives" bias of the other teardown helpers.
+Ad-hoc `docker run` containers without that label carry no handle and are left
+alone, matching the "minimize false positives" bias of the other teardown
+helpers.
 
 ## Network sweep
 
-Empty compose networks are swept under the same provable-ownership bar. A
-network is removed only when BOTH hold: (a) its `com.docker.compose.project`
-label matches a project this worktree owns — a project name derived from a
-matched container, or the compose default project (the worktree dir basename
-normalized as compose stores it) — AND (b) it has zero attached containers. The
-zero-attachment guard keeps a shared/in-use network safe and makes re-runs a
-no-op.
+Empty compose and `worktree.path` networks are swept under the same
+provable-ownership bar. A compose network is removed only when BOTH hold: (a)
+its `com.docker.compose.project` label matches a project this worktree owns —
+a project name derived from a matched container, or the compose default project
+(the worktree dir basename normalized as compose stores it) — AND (b) it has
+zero attached containers. The zero-attachment guard keeps a shared/in-use
+network safe and makes re-runs a no-op. A network whose `worktree.path` label is
+the worktree dir or a path under it is also a candidate, under the same
+zero-attachment guard. Since `--dry-run` removes no containers, it doesn't list
+a network whose only attached containers are themselves targets.
 
 ### Same-basename collision (bounded, accepted)
 
