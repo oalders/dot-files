@@ -7,6 +7,8 @@ load 'helpers.bash'
 #   DOCKER_DAEMON_OK      "1" (default) => `docker ps -q` succeeds; else fails.
 #   DOCKER_COMPOSE_ROWS   file of "<id><TAB><working_dir>" lines returned for
 #                         the compose label query.
+#   DOCKER_WTPATH_ROWS    file of "<id><TAB><path>" lines returned for the
+#                         worktree.path label query.
 #   DOCKER_DEV_ID         id returned for the `--filter name=...` (bin/dev)
 #                         query; empty => no dev container.
 #   DOCKER_RM_LOG         file the stub appends `rm` arguments to, so a test
@@ -21,6 +23,8 @@ load 'helpers.bash'
 #   DOCKER_NETWORK_ATTACHED file of "<id><TAB><count>" lines giving the
 #                         attached-container count `network inspect` reports for
 #                         a network; a network absent from the file counts 0.
+#   DOCKER_WTPATH_NETWORK_ROWS file of "<id><TAB><name><TAB><path>" lines
+#                         returned for the worktree.path `network ls` query.
 #   DOCKER_NETRM_LOG      file the stub appends `network rm` arguments to, so a
 #                         test can assert which networks were removed.
 docker_stub_body='
@@ -53,10 +57,14 @@ ps)
         echo "  $id_filter  name-$id_filter  Up"
         exit 0
     fi
-    if [ -n "$label_filter" ]; then
+    case "$label_filter" in
+    com.docker.compose.project.working_dir)
         [ -f "${DOCKER_COMPOSE_ROWS:-/nonexistent}" ] && cat "$DOCKER_COMPOSE_ROWS"
-        exit 0
-    fi
+        ;;
+    worktree.path)
+        [ -f "${DOCKER_WTPATH_ROWS:-/nonexistent}" ] && cat "$DOCKER_WTPATH_ROWS"
+        ;;
+    esac
     exit 0
     ;;
 rm)
@@ -85,6 +93,11 @@ network)
                 case "$1" in
                 label=com.docker.compose.project=*)
                     proj="${1#label=com.docker.compose.project=}"
+                    ;;
+                label=worktree.path)
+                    [ -f "${DOCKER_WTPATH_NETWORK_ROWS:-/nonexistent}" ] &&
+                        cat "$DOCKER_WTPATH_NETWORK_ROWS"
+                    exit 0
                     ;;
                 esac
                 ;;
@@ -189,6 +202,23 @@ make_real_worktree() {
     printf 'bbb222\t%s/subdir\n' "$WT" >>"$rows"
     printf 'ccc333\t%s\n' "$BATS_TEST_TMPDIR/other" >>"$rows"
     export DOCKER_COMPOSE_ROWS="$rows"
+
+    run "$DT" "$WT"
+    [ "$status" -eq 0 ]
+
+    removed="$(cat "$RM_LOG")"
+    [[ "$removed" == *aaa111* ]]
+    [[ "$removed" == *bbb222* ]]
+    [[ "$removed" != *ccc333* ]]
+}
+
+@test "docker-teardown removes containers labelled worktree.path under the worktree" {
+    rows="$BATS_TEST_TMPDIR/wtpath"
+    # A sibling sharing the prefix ("$WT-2") must not match.
+    printf 'aaa111\t%s\n' "$WT" >"$rows"
+    printf 'bbb222\t%s/sub\n' "$WT" >>"$rows"
+    printf 'ccc333\t%s-2\n' "$WT" >>"$rows"
+    export DOCKER_WTPATH_ROWS="$rows"
 
     run "$DT" "$WT"
     [ "$status" -eq 0 ]
@@ -359,6 +389,21 @@ exit 0"
     removed="$(cat "$NETRM_LOG")"
     [[ "$removed" == *aaa111* ]]
     [[ "$removed" == *bbb222* ]]
+}
+
+@test "network sweep removes only empty networks labelled worktree.path under the worktree" {
+    nets="$BATS_TEST_TMPDIR/wtnets"
+    printf 'aaa111\tempty\t%s\n' "$WT" >"$nets"
+    printf 'bbb222\tbusy\t%s/sub\n' "$WT" >>"$nets"
+    printf 'ccc333\telsewhere\t%s-2\n' "$WT" >>"$nets"
+    export DOCKER_WTPATH_NETWORK_ROWS="$nets"
+    attached="$BATS_TEST_TMPDIR/attached"
+    printf 'bbb222\t1\n' >"$attached"
+    export DOCKER_NETWORK_ATTACHED="$attached"
+
+    run "$DT" "$WT"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$NETRM_LOG")" = aaa111 ]
 }
 
 @test "network sweep: a failed network rm warns but still exits 0" {

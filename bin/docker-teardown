@@ -2,9 +2,9 @@
 #
 # docker-teardown - remove the docker artifacts a worktree session left behind
 # so `git worktree remove` can delete the tree. Removes only containers whose
-# ownership of this worktree is provable (a compose working_dir label under the
-# worktree, or the exact bin/dev container name), sweeps this worktree's empty
-# compose networks, then reclaims root-owned files a container wrote into the
+# ownership of this worktree is provable (a compose working_dir or worktree.path
+# label under the worktree, or the exact bin/dev container name), sweeps this
+# worktree's empty compose and worktree.path-labelled networks, then reclaims root-owned files a container wrote into the
 # tree. Session volumes are KEPT. Called by bin/merge-pr and bin/remove-worktree.
 #
 # Design and rationale — why provable-ownership over a bare `docker ps` sweep,
@@ -18,12 +18,14 @@ usage() {
 Usage: docker-teardown [-n|--dry-run] WORKTREE_PATH [BRANCH]
 
 Removes docker containers that belong to WORKTREE_PATH: the bin/dev
-container for WORKTREE_PATH+BRANCH and any docker-compose containers whose
-project working_dir is at or under WORKTREE_PATH. Session volumes are kept.
+container for WORKTREE_PATH+BRANCH, any docker-compose containers whose
+project working_dir is at or under WORKTREE_PATH, and any container labelled
+worktree.path=<dir> with <dir> at or under WORKTREE_PATH. Session volumes are
+kept.
 
-Then removes this worktree's empty compose networks (those labelled with a
-project it owns and with zero attached containers); networks, unlike
-volumes, are cheap for compose to recreate on the next `up`.
+Then removes this worktree's empty networks (those labelled with a compose
+project it owns, or with worktree.path at or under WORKTREE_PATH, and with
+zero attached containers); networks, unlike volumes, are cheap to recreate.
 
 Then chowns back any path under WORKTREE_PATH that a container wrote as
 root, so `git worktree remove` can delete the tree.
@@ -100,7 +102,15 @@ while IFS=$'\t' read -r id wd proj; do
 done < <(docker ps -a --filter "label=$wd_label" \
     --format "{{.ID}}"$'\t'"{{.Label \"$wd_label\"}}"$'\t'"{{.Label \"$proj_label\"}}" 2>/dev/null)
 
-# Source 2 — the bin/dev container for this worktree+branch, named
+# Source 2 — containers that opted in with a `worktree.path` label.
+while IFS=$'\t' read -r id path; do
+    case "$path" in
+        "$wt" | "$wt"/*) targets="$targets $id" ;;
+    esac
+done < <(docker ps -a --filter label=worktree.path \
+    --format '{{.ID}}'$'\t''{{.Label "worktree.path"}}' 2>/dev/null)
+
+# Source 3 — the bin/dev container for this worktree+branch, named
 # `<basename $wt>-<branch>` (branch '/' -> '-'). Only when a branch was supplied.
 if [ -n "$branch" ]; then
     dev_name="$(basename "$wt")-$(printf '%s' "$branch" | tr '/' '-')"
@@ -135,9 +145,9 @@ else
     fi
 fi
 
-# --- compose network sweep -----------------------------------------------
+# --- network sweep -------------------------------------------------------
 #
-# Removes only this worktree's own empty compose networks; runs even when no
+# Removes only this worktree's own empty compose and worktree.path networks; runs even when no
 # containers matched (the common leak is a `<project>_default` whose containers
 # are long gone). Candidate projects: the matched containers' labels, plus the
 # compose default project inferred from the worktree basename (lowercased, chars
@@ -153,21 +163,31 @@ candidate_projects="$(printf '%s\n' $compose_projects "$proj_fallback" |
     grep -v '^$' | sort -u)"
 set +f
 
-# Collect removable networks as "<id><TAB><name>" lines: labelled with a
-# candidate project AND carrying zero attached containers.
+# Collect removable networks as "<id><TAB><name>" lines: owned by this worktree
+# (a candidate project, or a worktree.path label under it) AND carrying zero
+# attached containers.
 net_targets=""
+add_if_empty() {
+    [ -n "$1" ] || return 0
+    attached="$(docker network inspect "$1" \
+        --format '{{len .Containers}}' 2>/dev/null)"
+    [ "$attached" = 0 ] || return 0
+    net_targets="$net_targets$1"$'\t'"$2"$'\n'
+}
 while IFS= read -r proj; do
     [ -n "$proj" ] || continue
     while IFS=$'\t' read -r net_id net_name; do
-        [ -n "$net_id" ] || continue
-        attached="$(docker network inspect "$net_id" \
-            --format '{{len .Containers}}' 2>/dev/null)"
-        [ "$attached" = 0 ] || continue
-        net_targets="$net_targets$net_id"$'\t'"$net_name"$'\n'
+        add_if_empty "$net_id" "$net_name"
     done < <(docker network ls \
         --filter "label=com.docker.compose.project=$proj" \
         --format '{{.ID}}'$'\t''{{.Name}}' 2>/dev/null)
 done <<<"$candidate_projects"
+while IFS=$'\t' read -r net_id net_name path; do
+    case "$path" in
+        "$wt" | "$wt"/*) add_if_empty "$net_id" "$net_name" ;;
+    esac
+done < <(docker network ls --filter label=worktree.path \
+    --format '{{.ID}}'$'\t''{{.Name}}'$'\t''{{.Label "worktree.path"}}' 2>/dev/null)
 
 net_targets="$(printf '%s' "$net_targets" | grep -v '^$' | sort -u)"
 
