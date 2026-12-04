@@ -3,7 +3,8 @@
 load 'helpers.bash'
 
 # A `docker` stub that emulates just the queries docker-teardown makes, driven
-# by env vars the tests set:
+# by env vars the tests set. Container queries return rows only when `-a`/`-aq`
+# is passed (stopped containers must be claimed too).
 #   DOCKER_DAEMON_OK      "1" (default) => `docker ps -q` succeeds; else fails.
 #   DOCKER_COMPOSE_ROWS   file of "<id><TAB><working_dir>" lines returned for
 #                         the compose label query.
@@ -11,8 +12,6 @@ load 'helpers.bash'
 #                         worktree.path label query.
 #   DOCKER_DEV_ID         id returned for the `--filter name=...` (bin/dev)
 #                         query; empty => no dev container.
-#   All three container queries return rows only when `-a`/`-aq` is passed
-#   (stopped containers must be claimed too).
 #   DOCKER_RM_LOG         file the stub appends `rm` arguments to, so a test
 #                         can assert exactly which ids were removed.
 #   DOCKER_IMAGE_LOCAL    "1" (default) => `docker image inspect` succeeds, so
@@ -192,6 +191,39 @@ make_real_worktree() {
     [ ! -s "$RM_LOG" ]
 }
 
+@test "docker-teardown fails, removing nothing, when the worktree can't be entered" {
+    [ "$(id -u)" = 0 ] && skip "root can enter a mode-000 dir"
+    WT="$BATS_TEST_TMPDIR/locked"
+    mkdir "$WT"
+    # Would match "$wt"/* if $wt were left empty.
+    printf 'aaa111\t/elsewhere\n' >"$BATS_TEST_TMPDIR/wtpath"
+    export DOCKER_WTPATH_ROWS="$BATS_TEST_TMPDIR/wtpath"
+    chmod 000 "$WT"
+    run "$DT" "$WT"
+    chmod 755 "$WT"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"docker-teardown: cannot enter $WT"* ]]
+    [ ! -s "$RM_LOG" ]
+}
+
+@test "docker-teardown survives failing dev-container and network inspect queries" {
+    stub_command docker "case \"\${1:-}\" in
+ps) [ \"\${2:-}\" = -aq ] && exit 1; exit 0 ;;
+network)
+    case \"\${2:-}\" in
+    ls) printf 'aaa111\twt_default\n' ;;
+    inspect) exit 1 ;;
+    rm) printf '%s\n' \"\$*\" >>\"\$DOCKER_NETRM_LOG\" ;;
+    esac
+    ;;
+esac
+exit 0"
+    run "$DT" "$WT" feature
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"docker-teardown: done"* ]]
+    [ ! -s "$NETRM_LOG" ]
+}
+
 @test "docker-teardown reports no owned containers when nothing matches" {
     run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
@@ -269,7 +301,7 @@ make_real_worktree() {
 
 @test "reclaim: a root-owned path triggers a chown container over the worktree" {
     make_real_worktree
-    stub_command find "printf '%s\n' \"\$2/live-mysql-data\""
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\""
     run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"reclaiming"* ]]
@@ -284,7 +316,7 @@ make_real_worktree() {
 
 @test "reclaim: still runs when find exits non-zero on an unreadable root-owned dir" {
     make_real_worktree
-    stub_command find "printf '%s\n' \"\$2/live-mysql-data\"; exit 1"
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\"; exit 1"
     run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"reclaiming"* ]]
@@ -293,17 +325,17 @@ make_real_worktree() {
 
 @test "reclaim: dry-run reports the root-owned paths but starts no container" {
     make_real_worktree
-    stub_command find "printf '%s\n' \"\$2/live-mysql-data\""
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\""
     run "$DT" --dry-run "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"would chown"* ]]
-    [[ "$output" == *"live-mysql-data"* ]]
+    [[ "$output" == *"$WT/live-mysql-data"* ]]
     [ ! -s "$RUN_LOG" ]
 }
 
 @test "reclaim: a failed chown container warns but still exits 0" {
     make_real_worktree
-    stub_command find "printf '%s\n' \"\$2/live-mysql-data\""
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\""
     # Re-stub docker so only `run` fails. No containers match in this test, so
     # the trimmed `ps` handling is enough.
     stub_command docker "case \"\${1:-}\" in

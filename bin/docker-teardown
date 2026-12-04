@@ -70,7 +70,12 @@ wt="${wt%/}"
 # Callers run us before `git worktree remove`, so the dir normally still
 # exists; if it doesn't, fall back to the path as given.
 if [ -d "$wt" ]; then
-    wt="$(cd "$wt" && pwd -P)"
+    # Never continue with an empty $wt: "$wt"/* would match every container.
+    real="$(cd "$wt" && pwd -P)" || {
+        echo "docker-teardown: cannot enter $wt" >&2
+        exit 1
+    }
+    wt="$real"
 fi
 
 # No docker, or a daemon we can't reach: warn and succeed. Teardown of the
@@ -232,7 +237,7 @@ gid="$(id -g)"
 # unreadable root-owned dir is itself reported by this find, so suppressing its
 # permission errors can't hide a root-owned path. .git is skipped: ours by
 # construction, never bind-mounted.
-# `|| true`: find exits non-zero on the very unreadable dirs we must reclaim.
+# `|| true`: find fails on unreadable dirs we reclaim, or on head's SIGPIPE.
 root_owned="$(find "$wt" -name .git -prune -o ! -user "$uid" -print 2>/dev/null |
     head -20 || true)"
 if [ -z "$root_owned" ]; then
