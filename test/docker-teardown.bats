@@ -8,7 +8,8 @@ load 'helpers.bash'
 #   DOCKER_COMPOSE_ROWS   file of "<id><TAB><working_dir>" lines returned for
 #                         the compose label query.
 #   DOCKER_WTPATH_ROWS    file of "<id><TAB><path>" lines returned for the
-#                         worktree.path label query.
+#                         worktree.path label query, only when `-a` is passed
+#                         (stopped containers must be claimed too).
 #   DOCKER_DEV_ID         id returned for the `--filter name=...` (bin/dev)
 #                         query; empty => no dev container.
 #   DOCKER_RM_LOG         file the stub appends `rm` arguments to, so a test
@@ -34,9 +35,10 @@ ps)
     if [ "${1:-}" = "-q" ] && [ "$#" -eq 1 ]; then
         [ "${DOCKER_DAEMON_OK:-1}" = "1" ] && exit 0 || exit 1
     fi
-    label_filter=""; name_filter=""; id_filter=""
+    label_filter=""; name_filter=""; id_filter=""; all=0
     while [ "$#" -gt 0 ]; do
         case "$1" in
+        -a) all=1 ;;
         --filter)
             shift
             case "$1" in
@@ -62,7 +64,7 @@ ps)
         [ -f "${DOCKER_COMPOSE_ROWS:-/nonexistent}" ] && cat "$DOCKER_COMPOSE_ROWS"
         ;;
     worktree.path)
-        [ -f "${DOCKER_WTPATH_ROWS:-/nonexistent}" ] && cat "$DOCKER_WTPATH_ROWS"
+        [ "$all" = 1 ] && [ -f "${DOCKER_WTPATH_ROWS:-/nonexistent}" ] && cat "$DOCKER_WTPATH_ROWS"
         ;;
     esac
     exit 0

@@ -150,10 +150,10 @@ fi
 #
 # Removes only this worktree's own empty compose and worktree.path networks;
 # runs even when no containers matched (the common leak is a `<project>_default`
-# whose containers are long gone). Candidate projects: the matched containers' labels, plus the
-# compose default project inferred from the worktree basename (lowercased, chars
-# outside [a-z0-9_-] dropped). Zero-attachment guard below is what makes it
-# safe. Full rationale: docs/nono/docker-teardown.md.
+# whose containers are long gone). Candidate projects: the matched containers'
+# labels, plus the compose default project inferred from the worktree basename
+# (lowercased, chars outside [a-z0-9_-] dropped). Zero-attachment guard below is
+# what makes it safe. Full rationale: docs/nono/docker-teardown.md.
 proj_fallback="$(basename "$wt" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
 
 # $compose_projects is unquoted on purpose to word-split into names; `set -f`
