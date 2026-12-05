@@ -3,10 +3,13 @@
 load 'helpers.bash'
 
 # A `docker` stub that emulates just the queries docker-teardown makes, driven
-# by env vars the tests set:
+# by env vars the tests set. Container queries return rows only when `-a`/`-aq`
+# is passed (stopped containers must be claimed too).
 #   DOCKER_DAEMON_OK      "1" (default) => `docker ps -q` succeeds; else fails.
 #   DOCKER_COMPOSE_ROWS   file of "<id><TAB><working_dir>" lines returned for
 #                         the compose label query.
+#   DOCKER_WTPATH_ROWS    file of "<id><TAB><path>" lines returned for the
+#                         worktree.path label query.
 #   DOCKER_DEV_ID         id returned for the `--filter name=...` (bin/dev)
 #                         query; empty => no dev container.
 #   DOCKER_RM_LOG         file the stub appends `rm` arguments to, so a test
@@ -21,6 +24,8 @@ load 'helpers.bash'
 #   DOCKER_NETWORK_ATTACHED file of "<id><TAB><count>" lines giving the
 #                         attached-container count `network inspect` reports for
 #                         a network; a network absent from the file counts 0.
+#   DOCKER_WTPATH_NETWORK_ROWS file of "<id><TAB><name><TAB><path>" lines
+#                         returned for the worktree.path `network ls` query.
 #   DOCKER_NETRM_LOG      file the stub appends `network rm` arguments to, so a
 #                         test can assert which networks were removed.
 docker_stub_body='
@@ -30,9 +35,10 @@ ps)
     if [ "${1:-}" = "-q" ] && [ "$#" -eq 1 ]; then
         [ "${DOCKER_DAEMON_OK:-1}" = "1" ] && exit 0 || exit 1
     fi
-    label_filter=""; name_filter=""; id_filter=""
+    label_filter=""; name_filter=""; id_filter=""; all=0
     while [ "$#" -gt 0 ]; do
         case "$1" in
+        -a | -aq) all=1 ;;
         --filter)
             shift
             case "$1" in
@@ -46,17 +52,23 @@ ps)
         shift
     done
     if [ -n "$name_filter" ]; then
-        [ -n "${DOCKER_DEV_ID:-}" ] && echo "$DOCKER_DEV_ID"
+        [ "$all" = 1 ] && [ -n "${DOCKER_DEV_ID:-}" ] && echo "$DOCKER_DEV_ID"
         exit 0
     fi
     if [ -n "$id_filter" ]; then
         echo "  $id_filter  name-$id_filter  Up"
         exit 0
     fi
-    if [ -n "$label_filter" ]; then
-        [ -f "${DOCKER_COMPOSE_ROWS:-/nonexistent}" ] && cat "$DOCKER_COMPOSE_ROWS"
-        exit 0
-    fi
+    case "$label_filter" in
+    com.docker.compose.project.working_dir)
+        [ "$all" = 1 ] && [ -f "${DOCKER_COMPOSE_ROWS:-/nonexistent}" ] &&
+            cat "$DOCKER_COMPOSE_ROWS"
+        ;;
+    worktree.path)
+        [ "$all" = 1 ] && [ -f "${DOCKER_WTPATH_ROWS:-/nonexistent}" ] &&
+            cat "$DOCKER_WTPATH_ROWS"
+        ;;
+    esac
     exit 0
     ;;
 rm)
@@ -85,6 +97,11 @@ network)
                 case "$1" in
                 label=com.docker.compose.project=*)
                     proj="${1#label=com.docker.compose.project=}"
+                    ;;
+                label=worktree.path)
+                    [ -f "${DOCKER_WTPATH_NETWORK_ROWS:-/nonexistent}" ] &&
+                        cat "$DOCKER_WTPATH_NETWORK_ROWS"
+                    exit 0
                     ;;
                 esac
                 ;;
@@ -167,11 +184,49 @@ make_real_worktree() {
     [[ "$output" == *"unknown option"* ]]
 }
 
+@test "docker-teardown exits 0 and removes nothing when docker isn't installed" {
+    stub_command is 'exit 1'
+    export DOCKER_DEV_ID=abc123
+    run "$DT" "$WT" feature
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"docker not found"* ]]
+    [ ! -s "$RM_LOG" ]
+}
+
 @test "docker-teardown exits 0 and removes nothing when the daemon is unreachable" {
-    DOCKER_DAEMON_OK=0 run "$DT" "$WT" feature
+    DOCKER_DAEMON_OK=0 DOCKER_DEV_ID=abc123 run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"daemon unreachable"* ]]
     [ ! -s "$RM_LOG" ]
+}
+
+@test "docker-teardown fails with a message when the worktree can't be entered" {
+    [ "$(id -u)" = 0 ] && skip "root can enter a mode-000 dir"
+    WT="$BATS_TEST_TMPDIR/locked"
+    mkdir "$WT"
+    chmod 000 "$WT"
+    run "$DT" "$WT"
+    chmod 755 "$WT"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"docker-teardown: cannot enter $WT"* ]]
+}
+
+@test "docker-teardown survives failing dev-container and network inspect queries" {
+    stub_command docker "case \"\${1:-}\" in
+ps) [ \"\${2:-}\" = -aq ] && exit 1; exit 0 ;;
+network)
+    case \"\${2:-}\" in
+    ls) printf 'aaa111\twt_default\n' ;;
+    inspect) exit 1 ;;
+    rm) printf '%s\n' \"\$*\" >>\"\$DOCKER_NETRM_LOG\" ;;
+    esac
+    ;;
+esac
+exit 0"
+    run "$DT" "$WT" feature
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"docker-teardown: done"* ]]
+    [ ! -s "$NETRM_LOG" ]
 }
 
 @test "docker-teardown reports no owned containers when nothing matches" {
@@ -189,6 +244,23 @@ make_real_worktree() {
     printf 'bbb222\t%s/subdir\n' "$WT" >>"$rows"
     printf 'ccc333\t%s\n' "$BATS_TEST_TMPDIR/other" >>"$rows"
     export DOCKER_COMPOSE_ROWS="$rows"
+
+    run "$DT" "$WT"
+    [ "$status" -eq 0 ]
+
+    removed="$(cat "$RM_LOG")"
+    [[ "$removed" == *aaa111* ]]
+    [[ "$removed" == *bbb222* ]]
+    [[ "$removed" != *ccc333* ]]
+}
+
+@test "docker-teardown removes containers labelled worktree.path under the worktree" {
+    rows="$BATS_TEST_TMPDIR/wtpath"
+    # A sibling sharing the prefix ("$WT-2") must not match.
+    printf 'aaa111\t%s\n' "$WT" >"$rows"
+    printf 'bbb222\t%s/sub\n' "$WT" >>"$rows"
+    printf 'ccc333\t%s-2\n' "$WT" >>"$rows"
+    export DOCKER_WTPATH_ROWS="$rows"
 
     run "$DT" "$WT"
     [ "$status" -eq 0 ]
@@ -234,7 +306,7 @@ make_real_worktree() {
 
 @test "reclaim: a root-owned path triggers a chown container over the worktree" {
     make_real_worktree
-    stub_command find "printf '%s\n' \"\$2/live-mysql-data\""
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\""
     run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"reclaiming"* ]]
@@ -247,19 +319,28 @@ make_real_worktree() {
     [[ "$started" == *"-name .git -prune"* ]]
 }
 
+@test "reclaim: still runs when find exits non-zero on an unreadable root-owned dir" {
+    make_real_worktree
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\"; exit 1"
+    run "$DT" "$WT" feature
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"reclaiming"* ]]
+    [ -s "$RUN_LOG" ]
+}
+
 @test "reclaim: dry-run reports the root-owned paths but starts no container" {
     make_real_worktree
-    stub_command find "printf '%s\n' \"\$2/live-mysql-data\""
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\""
     run "$DT" --dry-run "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"would chown"* ]]
-    [[ "$output" == *"live-mysql-data"* ]]
+    [[ "$output" == *"$WT/live-mysql-data"* ]]
     [ ! -s "$RUN_LOG" ]
 }
 
 @test "reclaim: a failed chown container warns but still exits 0" {
     make_real_worktree
-    stub_command find "printf '%s\n' \"\$2/live-mysql-data\""
+    stub_command find "printf '%s\n' \"\$1/live-mysql-data\""
     # Re-stub docker so only `run` fails. No containers match in this test, so
     # the trimmed `ps` handling is enough.
     stub_command docker "case \"\${1:-}\" in
@@ -359,6 +440,21 @@ exit 0"
     removed="$(cat "$NETRM_LOG")"
     [[ "$removed" == *aaa111* ]]
     [[ "$removed" == *bbb222* ]]
+}
+
+@test "network sweep removes only empty networks labelled worktree.path under the worktree" {
+    nets="$BATS_TEST_TMPDIR/wtnets"
+    printf 'aaa111\tempty\t%s\n' "$WT" >"$nets"
+    printf 'bbb222\tbusy\t%s/sub\n' "$WT" >>"$nets"
+    printf 'ccc333\telsewhere\t%s-2\n' "$WT" >>"$nets"
+    export DOCKER_WTPATH_NETWORK_ROWS="$nets"
+    attached="$BATS_TEST_TMPDIR/attached"
+    printf 'bbb222\t1\n' >"$attached"
+    export DOCKER_NETWORK_ATTACHED="$attached"
+
+    run "$DT" "$WT"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$NETRM_LOG")" = aaa111 ]
 }
 
 @test "network sweep: a failed network rm warns but still exits 0" {
