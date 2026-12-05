@@ -81,7 +81,7 @@ fi
 
 # No docker, or a daemon we can't reach: warn and succeed. Teardown of the
 # worktree itself must not hinge on docker being available.
-if ! command -v docker >/dev/null 2>&1; then
+if ! is there docker; then
     echo "docker-teardown: docker not found; skipping container cleanup" >&2
     exit 0
 fi
