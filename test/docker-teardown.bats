@@ -186,6 +186,7 @@ make_real_worktree() {
 
 @test "docker-teardown exits 0 and removes nothing when docker isn't installed" {
     stub_command is 'exit 1'
+    export DOCKER_DEV_ID=abc123
     run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"docker not found"* ]]
