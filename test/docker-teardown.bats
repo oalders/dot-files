@@ -184,6 +184,14 @@ make_real_worktree() {
     [[ "$output" == *"unknown option"* ]]
 }
 
+@test "docker-teardown exits 0 and removes nothing when docker isn't installed" {
+    stub_command is 'exit 1'
+    run "$DT" "$WT" feature
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"docker not found"* ]]
+    [ ! -s "$RM_LOG" ]
+}
+
 @test "docker-teardown exits 0 and removes nothing when the daemon is unreachable" {
     DOCKER_DAEMON_OK=0 run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
