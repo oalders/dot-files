@@ -194,7 +194,7 @@ make_real_worktree() {
 }
 
 @test "docker-teardown exits 0 and removes nothing when the daemon is unreachable" {
-    DOCKER_DAEMON_OK=0 run "$DT" "$WT" feature
+    DOCKER_DAEMON_OK=0 DOCKER_DEV_ID=abc123 run "$DT" "$WT" feature
     [ "$status" -eq 0 ]
     [[ "$output" == *"daemon unreachable"* ]]
     [ ! -s "$RM_LOG" ]
