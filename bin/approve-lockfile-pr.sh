@@ -24,7 +24,11 @@ remote="origin"
 gh pr view "$branch"
 # UNKNOWN means GitHub hasn't computed it yet; only a known conflict blocks.
 if [[ $(gh pr view "$branch" --json mergeable -q .mergeable) == "CONFLICTING" ]]; then
-    echo "PR has merge conflicts. Rebase it first: dependabot-rebase.sh $branch"
+    read -n 1 -s -r -p "PR has merge conflicts. Ask dependabot to rebase it? [y/N] " input
+    echo
+    if [[ $input == "y" ]]; then
+        dependabot-rebase.sh "$branch"
+    fi
     exit 1
 fi
 if ! gh pr checks "$branch"; then
