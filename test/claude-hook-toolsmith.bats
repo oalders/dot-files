@@ -34,6 +34,7 @@ six_line_heredoc() {
     run_hook "$(six_line_heredoc 'python3 -')"
     denied
     jq -r '.hookSpecificOutput.permissionDecisionReason' <<<"$output" | grep -Fq 'toolsmith:toolsmith'
+    jq -r '.hookSpecificOutput.permissionDecisionReason' <<<"$output" | grep -Fq 'Edit or Write tool'
 }
 
 @test "denies a long node -e block" {

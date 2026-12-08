@@ -26,6 +26,6 @@ jq -n '{
     hookSpecificOutput: {
         hookEventName: "PreToolUse",
         permissionDecision: "deny",
-        permissionDecisionReason: "Toolsmith rule: more than five lines of inline code is a tool. Search the catalog (grep -s -i -E <words> ~/.local/share/toolsmith/tools/CATALOG.md) and run a matching tool, or call the Agent tool with subagent_type \"toolsmith:toolsmith\" and a brief. If this code is part of the project deliverable, write it to a file in the project instead."
+        permissionDecisionReason: "Toolsmith rule: more than five lines of inline code is a tool. Search the catalog (grep -s -i -E <words> ~/.local/share/toolsmith/tools/CATALOG.md) and run a matching tool, or call the Agent tool with subagent_type \"toolsmith:toolsmith\" and a brief. To change a file, use the Edit or Write tool. If this code is part of the project deliverable, write it to a file in the project instead."
     }
 }'
