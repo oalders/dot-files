@@ -30,8 +30,8 @@ source ~/dot-files/bash_functions.sh
 
 set -x
 
-# Pinned: nightly 0.13-dev left orphaned `nvim --embed` servers hung on exit.
-URL=https://github.com/neovim/neovim/releases/download/v0.12.6/
+# Pinned so upgrades are deliberate; 0.13-dev nightlies left orphaned `nvim --embed` servers hung on exit.
+URL=https://github.com/neovim/neovim/releases/download/v0.13.0/
 
 if is os name eq darwin; then
     if is arch eq arm64; then
