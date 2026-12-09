@@ -46,8 +46,11 @@ vim.cmd('highlight Normal ctermbg=none')
 vim.opt.timeoutlen = 1000
 vim.opt.ttimeoutlen = 1000
 
--- 0.13+ reloads unmodified buffers via a filesystem watcher, so no checktime autocmd.
 vim.opt.autoread = true
+-- 0.13+ reloads via a filesystem watcher; older nvim (e.g. raspbian) needs polling.
+if vim.fn.has('nvim-0.13') == 0 then
+    vim.api.nvim_create_autocmd('CursorHold', { command = 'checktime' })
+end
 vim.opt.synmaxcol = 2000
 
 -- search

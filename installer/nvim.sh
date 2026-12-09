@@ -19,7 +19,10 @@ if is os id eq raspbian; then
     exit
 fi
 
-cd /tmp || exit
+# Private dir: the verified file is the one installed, and nothing stale is reused.
+work=$(mktemp -d "${TMPDIR:-/tmp}/nvim-install.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cd "$work"
 
 if (is os id eq ubuntu && is os version gte 22.04) || (is os id eq debian); then
     sudo apt install libfuse2
@@ -53,7 +56,7 @@ case $download_file in
     nvim-macos-x86_64.tar.gz) sha256=3762e9267659514fd361f3bed754be47ac28b416c4fa83098c88ff2a286eee79 ;;
 esac
 
-curl -LO --fail -z $download_file "$URL$download_file"
+curl -LO --fail "$URL$download_file"
 if is there sha256sum; then
     echo "$sha256  $download_file" | sha256sum --check --strict -
 else
