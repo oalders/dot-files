@@ -30,7 +30,8 @@ source ~/dot-files/bash_functions.sh
 
 set -x
 
-# Pinned so upgrades are deliberate; 0.13-dev nightlies left orphaned `nvim --embed` servers hung on exit.
+# Pinned so upgrades are deliberate. Releases ship no checksum files, so bump the
+# digests with the version: gh api repos/neovim/neovim/releases/tags/<tag> -q '.assets[].digest'
 URL=https://github.com/neovim/neovim/releases/download/v0.13.0/
 
 if is os name eq darwin; then
@@ -45,15 +46,18 @@ else
     download_file=nvim-linux-x86_64.appimage
 fi
 
+# case, not an associative array: macOS ships bash 3.2.
+case $download_file in
+    nvim-linux-x86_64.appimage) sha256=d5858ee18ca10964e5534b07e6f39764aadf437cae98df7d8fbc21f820a7e99d ;;
+    nvim-macos-arm64.tar.gz) sha256=e7370c530d093f0e3091fb49a0251f541bfa2dcadc09f39acc78521e0f011c47 ;;
+    nvim-macos-x86_64.tar.gz) sha256=3762e9267659514fd361f3bed754be47ac28b416c4fa83098c88ff2a286eee79 ;;
+esac
+
 curl -LO --fail -z $download_file "$URL$download_file"
-if curl -LO --fail -z "$download_file.sha256sum" "$URL$download_file.sha256sum"; then
-    if is there sha256sum; then
-        sha256sum --check --strict "$download_file.sha256sum"
-    elif is there shasum; then
-        shasum -a 256 --check "$download_file.sha256sum"
-    fi
+if is there sha256sum; then
+    echo "$sha256  $download_file" | sha256sum --check --strict -
 else
-    echo "WARNING: could not download checksum file for $download_file -- skipping verification" >&2
+    echo "$sha256  $download_file" | shasum -a 256 --check -
 fi
 
 if is os name eq darwin; then
