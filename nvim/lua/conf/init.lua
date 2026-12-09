@@ -34,14 +34,6 @@ vim.opt.shortmess:remove('S')
 
 vim.opt.backspace = '2'
 
-vim.api.nvim_exec(
-    [[
-  augroup fileops
-    autocmd CursorHold * checktime
-  augroup END
-]],
-    false
-)
 -- paste and keep clipboard content - allows pasting the same text multiple
 -- times over different selections
 vim.api.nvim_set_keymap('x', 'p', 'pgvy', {})
@@ -54,6 +46,7 @@ vim.cmd('highlight Normal ctermbg=none')
 vim.opt.timeoutlen = 1000
 vim.opt.ttimeoutlen = 1000
 
+-- 0.13+ reloads unmodified buffers via a filesystem watcher, so no checktime autocmd.
 vim.opt.autoread = true
 vim.opt.synmaxcol = 2000
 
