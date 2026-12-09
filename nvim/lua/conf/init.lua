@@ -47,9 +47,15 @@ vim.opt.timeoutlen = 1000
 vim.opt.ttimeoutlen = 1000
 
 vim.opt.autoread = true
--- 0.13+ reloads via a filesystem watcher; older nvim (e.g. raspbian) needs polling.
+-- 0.13+ reloads via a filesystem watcher; older nvim (e.g. raspbian) needs checktime.
 if vim.fn.has('nvim-0.13') == 0 then
-    vim.api.nvim_create_autocmd('CursorHold', { command = 'checktime' })
+    vim.api.nvim_create_autocmd('CursorHold', {
+        group = vim.api.nvim_create_augroup(
+            'conf_checktime',
+            { clear = true }
+        ),
+        command = 'checktime',
+    })
 end
 vim.opt.synmaxcol = 2000
 

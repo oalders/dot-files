@@ -19,7 +19,7 @@ if is os id eq raspbian; then
     exit
 fi
 
-# Private dir: the verified file is the one installed, and nothing stale is reused.
+# Private dir so a stale or swapped download can never be the one verified.
 work=$(mktemp -d "${TMPDIR:-/tmp}/nvim-install.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -30,8 +30,6 @@ fi
 
 # shellcheck source=bash_functions.sh
 source ~/dot-files/bash_functions.sh
-
-set -x
 
 # Pinned so upgrades are deliberate. Releases ship no checksum files, so bump the
 # digests with the version: gh api repos/neovim/neovim/releases/tags/<tag> -q '.assets[].digest'
@@ -44,11 +42,13 @@ if is os name eq darwin; then
         dir=nvim-macos-x86_64
     fi
     download_file="$dir.tar.gz"
-    rm -rf "$dir"
 elif is arch eq arm64; then
     download_file=nvim-linux-arm64.appimage
-else
+elif is arch eq amd64; then
     download_file=nvim-linux-x86_64.appimage
+else
+    echo "No nvim build for $(is known arch)" >&2
+    exit 1
 fi
 
 # case, not an associative array: macOS ships bash 3.2.
@@ -63,25 +63,29 @@ case $download_file in
         ;;
 esac
 
-curl -LO --fail "$URL$download_file"
+curl -LO --fail --proto '=https' "$URL$download_file"
 if is there sha256sum; then
     echo "$sha256  $download_file" | sha256sum --check --strict -
 else
     echo "$sha256  $download_file" | shasum -a 256 --check -
 fi
 
+mkdir -p "$HOME/local/bin"
 if is os name eq darwin; then
     tar xzvf "$download_file"
     dest="$HOME/local/bin/nvim-macos"
+    # Stage beside the target: a cross-filesystem mv from $TMPDIR is a non-atomic copy.
+    mv "$dir" "$dest.new"
     rm -rf "$dest"
-    mv "$dir" "$dest"
+    mv "$dest.new" "$dest"
     # tar keeps the build's mtime, which would defeat the age check above
     touch "$dest/bin/nvim"
     rm -f "$HOME/local/bin/nvim"
     add_path "$HOME/local/bin/nvim-macos/bin"
 else
     chmod u+x "$download_file"
-    mv "$download_file" "$HOME/local/bin/nvim"
+    mv "$download_file" "$HOME/local/bin/nvim.new"
+    mv "$HOME/local/bin/nvim.new" "$HOME/local/bin/nvim"
 fi
 
 echo "done nvim install"
