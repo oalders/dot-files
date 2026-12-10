@@ -43,6 +43,9 @@
     "unix_socket_dir": [
       "/tmp/tmux-1000"
     ],
+    "unix_socket_dir_bind": [
+      "$WORKDIR/.tmp/tmux"
+    ],
     "read_file": [
       "/etc/bash.bashrc",
       "/etc/gitconfig",
@@ -65,5 +68,14 @@
       "~/.bashrc",
       "~/dot-files/bashrc"
     ]
+  },
+  "platform_overrides": {
+    "macos": {
+      "filesystem": {
+        "unix_socket_dir": [
+          "/tmp/tmux-501"
+        ]
+      }
+    }
   }
 }

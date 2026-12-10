@@ -309,6 +309,14 @@ SYMLINKS="$SCRIPT_DIR/installer/symlinks.sh"
     [ "$status" -eq 0 ]
 }
 
+# macOS runs as UID 501, so the Linux entry matches nothing there; same
+# accepted send-keys tradeoff as #1022 (#1144).
+@test "oalders-core.json grants the macOS tmux control socket directory" {
+    run jq -e '.platform_overrides.macos.filesystem.unix_socket_dir == ["/tmp/tmux-501"]' \
+        "$NONO_DIR/oalders-core.json"
+    [ "$status" -eq 0 ]
+}
+
 # Host shells' PATH runs through /run/user/1000/fnm_multishells, so a grant
 # there (or on a parent) would let the sandbox repoint host node/npm (#1062).
 @test "no nono profile grants anything under /run/user" {
@@ -319,24 +327,28 @@ SYMLINKS="$SCRIPT_DIR/installer/symlinks.sh"
 
 # unix_socket_dir grants connect() on the socket's own directory. The exact
 # socket filename varies by tmux server instance, so unix_socket on a fixed
-# path would not survive a server restart; the *_bind variants would add
+# path would not survive a server restart; a *_bind variant on it would add
 # bind(), and the *_subtree variants declare a recursive grant that widens
 # past /tmp/tmux-$UID. (Note that today's Linux Landlock fallback makes even
 # the dir variant recursive in practice -- see nono/CLAUDE.md -- but that is
 # an enforcement detail, not a reason to declare a wider grant.) Pin the
 # narrow key so a well-meaning "fix" doesn't silently broaden it (#1022).
-@test "oalders-core.json uses the narrow unix_socket_dir key, not a wider one" {
+# The one bind grant is the sandbox-local private-server dir (#1144).
+# Each connect-only dir carries the send-keys tradeoff, so pin the full set.
+@test "oalders-core.json socket grants are exactly the pinned set" {
     run jq empty "$NONO_DIR/oalders-core.json"
     [ "$status" -eq 0 ]
     run jq -e '
-        [.filesystem.unix_socket_subtree[]?,
-         .filesystem.unix_socket_subtree_bind[]?,
-         .filesystem.unix_socket_dir_bind[]?,
-         .filesystem.unix_socket_bind[]?]
-        | length > 0
+        [.filesystem, .platform_overrides[]?.filesystem] as $fs
+        | ([$fs[] | (.unix_socket,
+                     .unix_socket_subtree,
+                     .unix_socket_subtree_bind,
+                     .unix_socket_bind)[]?] == [])
+          and ([$fs[] | .unix_socket_dir_bind[]?] == ["$WORKDIR/.tmp/tmux"])
+          and (([$fs[] | .unix_socket_dir[]?] | sort)
+               == ["/tmp/tmux-1000", "/tmp/tmux-501"])
     ' "$NONO_DIR/oalders-core.json"
-    # jq -e exits non-zero when the result is false: that is the pass.
-    [ "$status" -ne 0 ]
+    [ "$status" -eq 0 ]
 }
 
 # The tmux socket grant is documented as a deliberate security tradeoff rather
