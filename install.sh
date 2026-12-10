@@ -56,7 +56,7 @@ run_general_installers() {
         ./installer/linux.sh
         ./installer/nix.sh
         ./installer/terraform.sh
-        ./configure/lid-poweroff.sh
+        ./configure/lid-nosleep.sh
         ./configure/power-profile.sh
         ./configure/touchpad-dwt.sh
         ./installer/wezterm.sh

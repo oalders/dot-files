@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 
-# Configure lid-close behavior on a 2017 MacBook Pro running Ubuntu, where
-# suspend reliably fails to wake. Disables all suspend/sleep paths and
-# installs a systemd timer that powers the machine off if the lid stays
-# closed for 30 minutes (safeguard against thermal shutdown in a bag).
+# Keep a 2017 MacBook Pro running Ubuntu awake with the lid closed, so it can
+# serve as an SSH dev box (suspend also reliably fails to wake on it).
 
 set -eu -o pipefail
 
@@ -22,11 +20,11 @@ fi
 # Only apply on a MacBook (matches MacBookPro*, MacBook*, etc).
 product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || echo "")
 if [[ $product != MacBook* ]]; then
-    echo "Skip lid-poweroff.sh (not a MacBook: '$product')"
+    echo "Skip lid-nosleep.sh (not a MacBook: '$product')"
     exit 0
 fi
 
-SRC=~/dot-files/linux/lid-poweroff
+SRC=~/dot-files/linux/lid-nosleep
 
 # GNOME: don't suspend on lid close or battery idle.
 if is there gsettings; then
@@ -42,14 +40,15 @@ sudo install -m 0644 "$SRC/nosleep-logind.conf" /etc/systemd/logind.conf.d/00-no
 # Mask all sleep targets so nothing can suspend the machine.
 sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
 
-# Install the lid-closed poweroff safeguard.
-sudo install -m 0755 "$SRC/lid-closed-poweroff.sh" /usr/local/sbin/lid-closed-poweroff.sh
-sudo install -m 0644 "$SRC/lid-closed-poweroff.service" /etc/systemd/system/lid-closed-poweroff.service
-sudo install -m 0644 "$SRC/lid-closed-poweroff.timer" /etc/systemd/system/lid-closed-poweroff.timer
+# Remove the lid-closed poweroff timer earlier versions installed.
+if [[ -e /etc/systemd/system/lid-closed-poweroff.timer ]]; then
+    sudo systemctl disable --now lid-closed-poweroff.timer
+    sudo rm -f /etc/systemd/system/lid-closed-poweroff.{service,timer} \
+        /usr/local/sbin/lid-closed-poweroff.sh /run/lid-closed-since
+    sudo systemctl daemon-reload
+fi
 
 # Don't restart systemd-logind here: doing it from a running graphical
 # session tears down the session bus and locks the user out of GDM until
 # the next boot. The logind drop-in is read at startup, so the lid-close
 # override takes effect on the next reboot.
-sudo systemctl daemon-reload
-sudo systemctl enable --now lid-closed-poweroff.timer
