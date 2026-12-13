@@ -33,7 +33,7 @@ github_auth() {
 # vault, so pick the newest stable cli-v* tag rather than /releases/latest.
 release=$(curl -fsSL --proto '=https' -K <(github_auth) \
     'https://api.github.com/repos/bitwarden/clients/releases?per_page=100' |
-    jq -c '[.[] | select((.tag_name // "" | startswith("cli-v"))
+    jq -c '[.[] | select((.tag_name // "" | test("^cli-v[0-9]+\\.[0-9]+\\.[0-9]+$"))
         and (.prerelease | not) and (.draft | not))][0] // empty')
 
 version=$(jq -r '.tag_name // "" | ltrimstr("cli-v")' <<<"${release:-null}")
@@ -52,7 +52,7 @@ fi
 url=$(jq -r --arg a "$asset" 'first(.assets[] | select(.name == $a)) | .browser_download_url' <<<"$release")
 digest=$(jq -r --arg a "$asset" 'first(.assets[] | select(.name == $a)) | .digest' <<<"$release")
 
-if [[ -z $url || $url == null || $digest != sha256:* ]]; then
+if [[ -z $url || $url == null || ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "Could not find $asset with a sha256 digest in cli-v$version" >&2
     exit 1
 fi
@@ -61,7 +61,7 @@ workdir=$(mktemp -d "${TMPDIR:-/tmp}/bitwarden-cli.XXXXXX")
 trap 'rm -rf "$workdir"' EXIT
 
 curl -fsSL --proto '=https' -o "$workdir/$asset" "$url"
-echo "${digest#sha256:}  $workdir/$asset" | sha256sum --check --quiet
+echo "${digest#sha256:}  $workdir/$asset" | sha256sum --check --strict --quiet
 
 unzip -q "$workdir/$asset" bw -d "$workdir"
 mkdir -p "$HOME/local/bin"
