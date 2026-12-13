@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+#
+# Update nvim plugins (all, or the ones named) and print a GitHub compare link
+# for each lockfile change, so the bump can be reviewed before committing it.
+# Usage: nvim-plugins-update [plugin ...]
+
+set -eu -o pipefail
+
+repo=~/dot-files
+lock=nvim/lazy-lock.json
+lazy_dir="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy"
+
+cd "$repo"
+
+# A dirty lockfile would mix unreviewed changes into this bump's diff.
+if ! git diff --quiet -- "$lock"; then
+    echo "$lock has uncommitted changes; commit or discard them first" >&2
+    exit 1
+fi
+
+before=$(mktemp "${TMPDIR:-/tmp}/lazy-lock.XXXXXX")
+trap 'rm -f "$before"' EXIT
+cp "$lock" "$before"
+
+nvim --headless "+Lazy! update $*" +qa
+
+changes=$(jq -r --slurpfile old "$before" '
+    to_entries[]
+    | ($old[0][.key].commit // "-") as $was
+    | select(.value.commit != $was)
+    | [.key, $was, .value.commit] | @tsv' "$lock")
+
+if [[ -z $changes ]]; then
+    echo "No plugin changes."
+    exit 0
+fi
+
+while IFS=$'\t' read -r name was now; do
+    url=$(git -C "$lazy_dir/$name" remote get-url origin)
+    url=${url%.git}
+    if [[ $was == - ]]; then
+        echo "$name (new): $url/commit/$now"
+    else
+        echo "$name: $url/compare/$was...$now"
+    fi
+done <<<"$changes"
+
+cat <<EOF
+
+Review the links above, then commit:
+    git -C $repo commit -m 'nvim: bump plugins' $lock
+Or back out:
+    git -C $repo checkout $lock && nvim --headless '+Lazy! restore' +qa
+EOF

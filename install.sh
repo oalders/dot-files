@@ -63,6 +63,7 @@ run_general_installers() {
         ./configure/git.sh
         ./configure/ssh.sh
         ./installer/nvim.sh
+        ./installer/nvim-plugins.sh
         ./configure/vim.sh
         ./configure/tmux.sh
         ./installer/npm.sh

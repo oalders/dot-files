@@ -4,7 +4,6 @@ brew/*.lock.json
 .claude/settings.local.json
 .ds_store
 hammerspoon/Spoons/
-nvim/lazy-lock.json
 .pnp.*
 .serena/
 src/
