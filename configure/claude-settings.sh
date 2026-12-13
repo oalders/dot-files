@@ -30,6 +30,19 @@ set_env_key() {
     echo "set env.$key=$value in $SETTINGS"
 }
 
+# Removes an env var a previous run set, since the merge never drops keys.
+unset_env_key() {
+    local key=$1
+
+    if ! jq -e --arg k "$key" '.env | has($k)' "$SETTINGS" >/dev/null; then
+        return
+    fi
+
+    jq --arg k "$key" 'del(.env[$k])' "$SETTINGS" >"$SETTINGS.tmp"
+    mv "$SETTINGS.tmp" "$SETTINGS"
+    echo "removed env.$key from $SETTINGS"
+}
+
 # Like set_env_key, but for a top-level key whose value is raw JSON (bool,
 # number, string, object) rather than a string env var.
 set_key() {
@@ -102,11 +115,12 @@ set_env_key CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS 5
 # since it only narrows an allowlist. The pinned opus id below is listed
 # explicitly so it matches the allowlist exactly rather than relying on the
 # "opus" family alias, which resolves to the newest Opus.
-set_key availableModels '["claude-opus-5-5","claude-mythos-5-1","claude-fable-5-2","opus","sonnet","haiku"]'
+set_key availableModels '["claude-opus-5-5","claude-mythos-5-2","claude-fable-5-2","opus","sonnet","haiku"]'
 
-# availableModels only filters the /model picker; this is what adds Mythos to it.
-set_env_key ANTHROPIC_CUSTOM_MODEL_OPTION claude-mythos-5-1
-set_env_key ANTHROPIC_CUSTOM_MODEL_OPTION_NAME 'Mythos 5.1'
+# Fable is now a built-in /model row, so the custom-model slot that used to add
+# it is cleared. Mythos has no row; reach it with --model claude-mythos-5-2.
+unset_env_key ANTHROPIC_CUSTOM_MODEL_OPTION
+unset_env_key ANTHROPIC_CUSTOM_MODEL_OPTION_NAME
 
 # Default new sessions to Opus 5.5 rather than whatever the "opus" alias points
 # at in future. /model overwrites this in ~/.claude/settings.json for the
