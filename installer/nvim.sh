@@ -79,7 +79,9 @@ fi
 
 echo "done nvim install"
 
-# nvim --headless "+Lazy! sync" +qa
+# restore, not sync: only install commits pinned in nvim/lazy-lock.json.
+# Bump plugins deliberately with :Lazy update and commit the lockfile.
+nvim --headless "+Lazy! restore" +qa
 nvim --headless "+MasonToolsUpdateSync" +qa
 
 exit 0
