@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Refresh every marketplace, then update each user-scope third-party plugin.
-# claude-plugins-official is skipped because it auto-updates on its own.
+# claude-plugins-official auto-updates on its own, and @builtin plugins ship
+# inside Claude Code itself, so both are skipped.
 
 set -eu -o pipefail
 
@@ -9,7 +10,7 @@ claude plugin marketplace update
 
 mapfile -t plugins < <(
     claude plugin list --json |
-        jq -r '.[] | select(.scope == "user") | .id | select(endswith("@claude-plugins-official") | not)' |
+        jq -r '.[] | select(.scope == "user") | .id | select(test("@(claude-plugins-official|builtin)$") | not)' |
         sort -u
 )
 
