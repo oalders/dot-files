@@ -22,19 +22,25 @@ case "$(uname -m)" in
         ;;
 esac
 
-auth=()
-if [[ -n ${GITHUB_TOKEN:-} ]]; then
-    auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-fi
+# The token goes in a curl config on an fd so it stays out of ps output.
+github_auth() {
+    if [[ -n ${GITHUB_TOKEN:-} ]]; then
+        printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN"
+    fi
+}
 
 # bitwarden/clients also releases the desktop app, browser extension and web
 # vault, so pick the newest stable cli-v* tag rather than /releases/latest.
-release=$(curl -fsSL "${auth[@]}" \
+release=$(curl -fsSL --proto '=https' -K <(github_auth) \
     'https://api.github.com/repos/bitwarden/clients/releases?per_page=100' |
-    jq -c '[.[] | select((.tag_name | startswith("cli-v"))
-        and (.prerelease | not) and (.draft | not))][0]')
+    jq -c '[.[] | select((.tag_name // "" | startswith("cli-v"))
+        and (.prerelease | not) and (.draft | not))][0] // empty')
 
-version=$(jq -r '.tag_name | ltrimstr("cli-v")' <<<"$release")
+version=$(jq -r '.tag_name // "" | ltrimstr("cli-v")' <<<"${release:-null}")
+if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "No stable cli-v* release in the latest 100 bitwarden/clients releases" >&2
+    exit 1
+fi
 asset="bw-oss-$suffix-$version.zip"
 
 bin="$HOME/local/bin/bw"
@@ -43,10 +49,10 @@ if [[ -x $bin ]] && [[ $("$bin" --version 2>/dev/null) == "$version" ]]; then
     exit 0
 fi
 
-url=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .browser_download_url' <<<"$release")
-digest=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .digest' <<<"$release")
+url=$(jq -r --arg a "$asset" 'first(.assets[] | select(.name == $a)) | .browser_download_url' <<<"$release")
+digest=$(jq -r --arg a "$asset" 'first(.assets[] | select(.name == $a)) | .digest' <<<"$release")
 
-if [[ -z $url || $digest != sha256:* ]]; then
+if [[ -z $url || $url == null || $digest != sha256:* ]]; then
     echo "Could not find $asset with a sha256 digest in cli-v$version" >&2
     exit 1
 fi
@@ -54,7 +60,7 @@ fi
 workdir=$(mktemp -d "${TMPDIR:-/tmp}/bitwarden-cli.XXXXXX")
 trap 'rm -rf "$workdir"' EXIT
 
-curl -fsSL -o "$workdir/$asset" "$url"
+curl -fsSL --proto '=https' -o "$workdir/$asset" "$url"
 echo "${digest#sha256:}  $workdir/$asset" | sha256sum --check --quiet
 
 unzip -q "$workdir/$asset" bw -d "$workdir"
