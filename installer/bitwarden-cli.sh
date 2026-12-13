@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+
+set -eu -o pipefail
+
+# Installs or upgrades the Bitwarden CLI (bw) into ~/local/bin on Linux from
+# the latest cli-v* GitHub release. Not run by install.sh; run it directly.
+
+# shellcheck source=bash_functions.sh
+source ~/dot-files/bash_functions.sh
+
+if is os name ne linux; then
+    echo "skipping. this is $(is known os name)"
+    exit 0
+fi
+
+case "$(uname -m)" in
+    x86_64) suffix=linux ;;
+    aarch64 | arm64) suffix=linux-arm64 ;;
+    *)
+        echo "No Bitwarden CLI build for $(uname -m)" >&2
+        exit 1
+        ;;
+esac
+
+auth=()
+if [[ -n ${GITHUB_TOKEN:-} ]]; then
+    auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+fi
+
+# bitwarden/clients also releases the desktop app, browser extension and web
+# vault, so pick the newest stable cli-v* tag rather than /releases/latest.
+release=$(curl -fsSL "${auth[@]}" \
+    'https://api.github.com/repos/bitwarden/clients/releases?per_page=100' |
+    jq -c '[.[] | select((.tag_name | startswith("cli-v"))
+        and (.prerelease | not) and (.draft | not))][0]')
+
+version=$(jq -r '.tag_name | ltrimstr("cli-v")' <<<"$release")
+asset="bw-oss-$suffix-$version.zip"
+
+bin="$HOME/local/bin/bw"
+if [[ -x $bin ]] && [[ $("$bin" --version 2>/dev/null) == "$version" ]]; then
+    echo "bw $version is already installed"
+    exit 0
+fi
+
+url=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .browser_download_url' <<<"$release")
+digest=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .digest' <<<"$release")
+
+if [[ -z $url || $digest != sha256:* ]]; then
+    echo "Could not find $asset with a sha256 digest in cli-v$version" >&2
+    exit 1
+fi
+
+workdir=$(mktemp -d "${TMPDIR:-/tmp}/bitwarden-cli.XXXXXX")
+trap 'rm -rf "$workdir"' EXIT
+
+curl -fsSL -o "$workdir/$asset" "$url"
+echo "${digest#sha256:}  $workdir/$asset" | sha256sum --check --quiet
+
+unzip -q "$workdir/$asset" bw -d "$workdir"
+mkdir -p "$HOME/local/bin"
+install -m 0755 "$workdir/bw" "$bin"
+
+echo "Installed bw $("$bin" --version) to $bin"
