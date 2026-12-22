@@ -163,10 +163,6 @@ if ! is there fzf-tmux; then
     chmod 755 "$target"
 fi
 
-# if is there gh && ! gh extension list | grep --quiet copilot; then
-#     gh extension install github/gh-copilot || true
-# fi
-
 if is there gh; then
     if ! gh extension list | grep --quiet gh-dash; then
         db gh extension install dlvhdr/gh-dash || true

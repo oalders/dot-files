@@ -562,101 +562,6 @@ require('lazy').setup({
                 disable_filetype = { 'markdown' }, -- ``` completion is bonkers
             },
         },
-        {
-            'CopilotC-Nvim/CopilotChat.nvim',
-            dependencies = {
-                { 'zbirenbaum/copilot.lua' }, -- or github/copilot.vim
-                { 'nvim-lua/plenary.nvim' }, -- for curl, log wrapper
-                { 'https://github.com/gptlang/lua-tiktoken' },
-            },
-            opts = {
-                auto_follow_cursor = false,
-                chat_autocomplete = true,
-                debug = false, -- Enable debugging
-                -- > #buffer
-                -- > #buffer:2
-                -- > #files:\*.lua
-                -- > #git:staged
-                -- > #url:https://example.com
-                context = 'buffer',
-                mcp = {
-                    enabled = true,
-                    servers = { 'github' },
-                },
-                model = 'claude-sonnet-4',
-                prompts = {
-                    GoTest = '> /COPILOT_GENERATE\n\n'
-                        .. 'Write tests for the selected Go.\n'
-                        .. '* Use `map[string]struct{}{}` when creating a hash '
-                        .. 'which is only there to track if keys exist\n'
-                        .. '* avoid deprecated libraries and constructs\n'
-                        .. '* for error assertions in tests, use require\n'
-                        .. '* prefer netip.ParseAddr over net.ParseIP\n'
-                        .. '* do not use database mocks\n'
-                        .. '* follow existing patterns in the corresponding test file or in adjacent tests\n'
-                        .. '* do not create database fixtures. Use existing ones. Check for .toml files\n'
-                        .. '* create test contexts via t.Context()\n'
-                        .. '* import assert from github.com/stretchr/testify/assert\n'
-                        .. '* import require from github.com/stretchr/testify/require\n',
-
-                    Perl2Go = '> /COPILOT_GENERATE\n\n'
-                        .. 'Convert the selected code from Perl to Go.\n'
-                        .. '* Use `map[string]struct{}{}` when converting a hash '
-                        .. 'which is only there to track if keys exist\n'
-                        .. '* avoid deprecated libraries and constructs\n'
-                        .. '* for error assertions in tests, use require\n'
-                        .. '* prefer netip.ParseAddr over net.ParseIP\n',
-
-                    QuickFix = '> /COPILOT_GENERATE\n\n'
-                        .. 'There is a problem with the selected code.\n'
-                        .. ' * explain the error in the selected text\n'
-                        .. ' * rewrite the code with the bug fixed.\n'
-                        .. ' * show only the changed lines.',
-
-                    ToPlaywright = '> /COPILOT_GENERATE\n\n'
-                        .. "This is a git diff which contains test which have been ported from Perl to Typescript's Playwright testing framework.\n"
-                        .. '* Enumerate the tests which have been deleted in the Perl files\n'
-                        .. '* Enumerate the tests which have been added on the Go side\n'
-                        .. '* Have any tests been deleted in Perl but not ported to Go?\n'
-                        .. '* Are there any differences between the old and the new tests?\n'
-                        .. "* If there's a chance of some loss of test coverage, where is a good place to start looking?\n",
-
-                    ReviewPR = {
-                        prompt = '/COPILOT_GENERATE Please review the current pull request using the GitHub MCP server. Focus on code quality, security, and best practices.',
-                        -- mapping = '<leader>ccr',
-                        description = 'Review current PR with Copilot',
-                    },
-                    ExplainPR = {
-                        prompt = '/COPILOT_GENERATE Use the GitHub MCP server to get PR details and explain what changes were made and why.',
-                        -- mapping = '<leader>cce',
-                        description = 'Explain PR changes',
-                    },
-                    SecurityCheck = {
-                        prompt = '/COPILOT_GENERATE Check this repository for security alerts and vulnerabilities using the GitHub MCP server.',
-                        -- mapping = '<leader>ccs',
-                        description = 'Security check with Copilot',
-                    },
-                },
-                -- or select model via $ in chat
-                sticky = {
-                    -- '@models Using Claude 3.7 Sonnet',
-                    '#buffer',
-                },
-                -- See Configuration section for rest
-            },
-            build = 'make tiktoken',
-            event = 'VeryLazy',
-            -- See Commands section for default commands if you want to lazy load on them
-        },
-        {
-            'zbirenbaum/copilot.lua',
-            cmd = 'Copilot',
-            event = 'InsertEnter',
-            config = function()
-                require('copilot').setup({})
-            end,
-            enabled = false, -- enable this to do auth
-        },
 
         -- folding
         {
@@ -694,7 +599,6 @@ require('lazy').setup({
                 'hrsh7th/cmp-nvim-lsp',
                 'hrsh7th/cmp-path',
                 'onsails/lspkind.nvim', -- add pictograms to completion sources
-                -- 'zbirenbaum/copilot-cmp', -- include copilot suggestions in completion
             },
             enabled = true,
             config = function()
@@ -724,7 +628,6 @@ require('lazy').setup({
                                 nvim_lsp = 'LSP',
                                 nvim_lua = 'lua',
                                 nvim_lsp_signature_help = 'LSP Signature',
-                                -- Copilot = '',
                             }
 
                             if entry.source.name == 'nvim_lsp' then
@@ -775,7 +678,6 @@ require('lazy').setup({
                     }),
                     preselect = cmp.PreselectMode.None,
                     sources = cmp.config.sources({
-                        -- { name = 'copilot', group_index = 1 },
                         { name = 'nvim_lsp', priority = 1 },
                         { name = 'path', priority = 3 },
                         { name = 'nvim_lua', priority = 4 },
@@ -817,14 +719,6 @@ require('lazy').setup({
                 })
 
                 cmp.event:on('confirm_done', cmp_autopairs.on_confirm_done())
-
-                -- cmp.event:on('menu_opened', function()
-                --     vim.b.copilot_suggestion_hidden = true
-                -- end)
-                --
-                -- cmp.event:on('menu_closed', function()
-                --     vim.b.copilot_suggestion_hidden = false
-                -- end)
             end,
         },
 
