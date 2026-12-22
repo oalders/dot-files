@@ -105,8 +105,8 @@ set_key autoCompactWindow 200000
 set_env_key CLAUDE_CODE_DISABLE_1M_CONTEXT 1
 
 # Cap concurrently-running subagents so one message can't fan out unbounded
-# background agents. Added in claude 2.1.217, where it defaults to 20; inert on
-# older versions. DISABLE_AUTOUPDATER above means installer/claude.sh decides
+# background agents. Added in claude 2.1.217; defaults to 64 since 2.1.349 (was
+# 20). Inert on older versions. DISABLE_AUTOUPDATER above means installer/claude.sh decides
 # when we actually land on a version that reads this.
 set_env_key CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS 5
 
