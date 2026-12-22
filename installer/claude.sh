@@ -6,7 +6,7 @@ set -euxo pipefail
 # at runtime; passing the version here holds it at install time so re-runs of
 # this installer don't silently upgrade to latest. Bump to the npm `latest`
 # dist-tag (`npm view @anthropic-ai/claude-code dist-tags`), not `next`.
-CLAUDE_VERSION=2.1.341
+CLAUDE_VERSION=2.1.356
 
 if ! is there claude; then
     tmpscript=$(mktemp)
