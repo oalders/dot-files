@@ -112,20 +112,25 @@ set_env_key CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS 5
 
 # Allowlist the models offered by /model, --model, ANTHROPIC_MODEL and resume.
 # Experimental: unverified whether this key is honored; harmless if ignored
-# since it only narrows an allowlist. The pinned opus id below is listed
-# explicitly so it matches the allowlist exactly rather than relying on the
-# "opus" family alias, which resolves to the newest Opus.
-set_key availableModels '["claude-opus-5-5","claude-mythos-5-2","claude-fable-5-2","opus","sonnet","haiku"]'
+# since it only narrows an allowlist. The pinned opus ids below are listed
+# explicitly so they match the allowlist exactly rather than relying on the
+# "opus" family alias, which resolves to the newest Opus. fallbackModel drops
+# any entry missing from this list.
+set_key availableModels '["claude-opus-5-6","claude-opus-5-5","claude-mythos-5-2","claude-fable-5-2","opus","sonnet","haiku"]'
 
 # Fable is now a built-in /model row, so the custom-model slot that used to add
 # it is cleared. Mythos has no row; reach it with --model claude-mythos-5-2.
 unset_env_key ANTHROPIC_CUSTOM_MODEL_OPTION
 unset_env_key ANTHROPIC_CUSTOM_MODEL_OPTION_NAME
 
-# Default new sessions to Opus 5.5 rather than whatever the "opus" alias points
+# Default new sessions to Opus 5.6 rather than whatever the "opus" alias points
 # at in future. /model overwrites this in ~/.claude/settings.json for the
 # session; --model and ANTHROPIC_MODEL override for a single run.
-set_key model '"claude-opus-5-5"'
+set_key model '"claude-opus-5-6"'
+
+# When Opus 5.6 is busy or unavailable, answer that turn with Opus 5.5; the
+# next turn tries 5.6 again. --fallback-model overrides this for one session.
+set_key fallbackModel '["claude-opus-5-5"]'
 
 # Default new sessions to medium reasoning effort to trim thinking-token spend.
 # /effort overwrites this in ~/.claude/settings.json; --effort and
