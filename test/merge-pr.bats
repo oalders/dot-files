@@ -1756,6 +1756,20 @@ _queue_setup() {
     [ -e "$WORKTREE_DIR/.nono/profile.json" ]
 }
 
+# kill-worktree-procs runs after the dirty checks, so its stub can add a file
+# that only an unforced `git worktree remove` can still catch.
+@test "nono: a stray file created after the dirty checks blocks removal" {
+    _queue_setup 'OPEN|false||false|SUCCESS|||u' 'MERGED|false||false|SUCCESS|||u'
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+    stub_command kill-worktree-procs 'echo work >"$1/stray"'
+
+    run "$MERGE_PR"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"failed to remove worktree"* ]]
+    [ -e "$WORKTREE_DIR/stray" ]
+}
+
 @test "queue: usage mentions the merge queue" {
     run "$MERGE_PR" --help
     [[ "$output" == *"merge queue"* ]]

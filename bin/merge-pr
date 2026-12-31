@@ -718,7 +718,7 @@ fi
 # .nono/, so that it still refuses other strays.
 discarded=$(git -C "$worktree_path" clean -fd -- .nono/) || true
 if [[ -n $discarded ]]; then
-    warn "discarded untracked .nono/ from the worktree: $discarded"
+    warn "discarded untracked .nono/ from $worktree_path"
 fi
 
 # shellcheck disable=SC2086
