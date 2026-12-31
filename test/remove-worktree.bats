@@ -69,3 +69,46 @@ setup() {
     run git -C "$REPO_DIR" branch --list feature
     [ -z "$output" ]
 }
+
+# #1166: nn may generate an untracked .nono/profile.json in the worktree.
+@test "remove-worktree removes a worktree with only an untracked .nono/ without -f" {
+    setup_git_repo
+    setup_upstream
+    setup_feature_worktree
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+    cd "$REPO_DIR"
+
+    run "$REMOVE_WORKTREE" feature
+    [ "$status" -eq 0 ]
+    [[ "$output" == *".nono/"* ]]
+    [ ! -d "$WORKTREE_DIR" ]
+    run git -C "$REPO_DIR" branch --list feature
+    [ -z "$output" ]
+}
+
+@test "remove-worktree keeps .nono/ when another untracked file blocks removal" {
+    setup_git_repo
+    setup_upstream
+    setup_feature_worktree
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+    echo "work" >stray
+    cd "$REPO_DIR"
+
+    run "$REMOVE_WORKTREE" feature
+    # From `git branch -D`: the branch is still checked out in the worktree.
+    [ "$status" -eq 1 ]
+    [ -e "$WORKTREE_DIR/stray" ]
+    [ -e "$WORKTREE_DIR/.nono/profile.json" ]
+}
+
+@test "remove-worktree main keeps the main checkout's .nono/" {
+    setup_git_repo
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+
+    run "$REMOVE_WORKTREE" main
+    [ "$status" -eq 1 ]
+    [ -e "$REPO_DIR/.nono/profile.json" ]
+}
