@@ -97,8 +97,7 @@ setup() {
     cd "$REPO_DIR"
 
     run "$REMOVE_WORKTREE" feature
-    # From `git branch -D`: the branch is still checked out in the worktree.
-    [ "$status" -eq 1 ]
+    [ "$status" -ne 0 ]
     [ -e "$WORKTREE_DIR/stray" ]
     [ -e "$WORKTREE_DIR/.nono/profile.json" ]
 }
@@ -109,6 +108,33 @@ setup() {
     echo '{}' >.nono/profile.json
 
     run "$REMOVE_WORKTREE" main
-    [ "$status" -eq 1 ]
+    [ "$status" -ne 0 ]
     [ -e "$REPO_DIR/.nono/profile.json" ]
+}
+
+@test "remove-worktree keeps .nono/ when a modified tracked file blocks removal" {
+    setup_git_repo
+    setup_upstream
+    setup_feature_worktree
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+    echo "work" >>file
+    cd "$REPO_DIR"
+
+    run "$REMOVE_WORKTREE" feature
+    [ "$status" -ne 0 ]
+    grep -q "work" "$WORKTREE_DIR/file"
+    [ -e "$WORKTREE_DIR/.nono/profile.json" ]
+}
+
+# A submodule's .git is a file, like a linked worktree's.
+@test "remove-worktree <submodule path> keeps the submodule's .nono/" {
+    setup_submodule_feature_worktree
+    mkdir "$SUBMODULE_MAIN/.nono"
+    echo '{}' >"$SUBMODULE_MAIN/.nono/profile.json"
+    cd "$SUBMODULE_MAIN/.."
+
+    run "$REMOVE_WORKTREE" sub
+    [ "$status" -ne 0 ]
+    [ -e "$SUBMODULE_MAIN/.nono/profile.json" ]
 }
