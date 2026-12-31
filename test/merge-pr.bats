@@ -825,6 +825,25 @@ esac
     [[ "$output" == "main" ]]
 }
 
+@test "main tree: merges with an untracked .nono/ and keeps it" {
+    _ready_repo
+    cd "$REPO_DIR"
+    git checkout -q -b feature
+    git push -q -u origin feature
+    unset TMUX
+    stub_command tmux 'exit 0'
+    _queue_stub 'OPEN|false||false|SUCCESS|||u' 'MERGED|false||false|SUCCESS|||u'
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+
+    run "$MERGE_PR"
+    [ "$status" -eq 0 ]
+    [ -e "$BATS_TEST_TMPDIR/merge-was-called" ]
+    [ -e "$REPO_DIR/.nono/profile.json" ]
+    run git -C "$REPO_DIR" branch --list feature
+    [ -z "$output" ]
+}
+
 # Main-tree + --close: closes the PR, deletes the remote branch, and cleans up
 # locally without attempting (and failing) to remove the main working tree.
 @test "main tree: --close cleans up and deletes the remote branch, no worktree removal" {
@@ -1681,6 +1700,60 @@ _queue_setup() {
     run "$MERGE_PR" --force -s
     [ "$status" -eq 0 ]
     [ ! -d "$WORKTREE_DIR" ]
+}
+
+@test "safety: untracked .nono/ appearing during wait still tears down" {
+    _queue_setup 'OPEN|false||false|SUCCESS|||u' 'OPEN|true|1|false|SUCCESS|||u' \
+        'MERGED|false||false|SUCCESS|||u'
+    echo "mkdir '$WORKTREE_DIR/.nono' && echo '{}' >'$WORKTREE_DIR/.nono/profile.json'" \
+        >"$BATS_TEST_TMPDIR/on-probe-2"
+    run "$MERGE_PR" -s
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"discarded untracked .nono/"* ]]
+    [ ! -d "$WORKTREE_DIR" ]
+}
+
+# #1166: nn may generate an untracked .nono/profile.json in the worktree.
+@test "nono: untracked .nono/ alone merges, is discarded, and is logged" {
+    _queue_setup 'OPEN|false||false|SUCCESS|||u' 'MERGED|false||false|SUCCESS|||u'
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+
+    run "$MERGE_PR"
+    [ "$status" -eq 0 ]
+    [ -e "$BATS_TEST_TMPDIR/merge-was-called" ]
+    [[ "$output" == *"merge-pr: warning: discarded untracked .nono/"* ]]
+    grep -q "discarded untracked .nono/" "$XDG_STATE_HOME/merge-pr.log"
+    [ ! -d "$WORKTREE_DIR" ]
+}
+
+@test "nono: another untracked file beside .nono/ still refuses" {
+    _queue_setup 'OPEN|false||false|SUCCESS|||u' 'MERGED|false||false|SUCCESS|||u'
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+    echo "work" >stray
+
+    run "$MERGE_PR"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"uncommitted changes"* ]]
+    [ ! -e "$BATS_TEST_TMPDIR/merge-was-called" ]
+    [ -e "$WORKTREE_DIR/.nono/profile.json" ]
+}
+
+@test "nono: a modified tracked .nono/profile.json still refuses" {
+    _queue_setup 'OPEN|false||false|SUCCESS|||u' 'MERGED|false||false|SUCCESS|||u'
+    mkdir .nono
+    echo '{}' >.nono/profile.json
+    git add .nono/profile.json
+    git -c commit.gpgsign=false commit -q -m "track profile"
+    git push -q origin feature
+    echo '{"edited": true}' >.nono/profile.json
+
+    run "$MERGE_PR"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"uncommitted changes"* ]]
+    [ ! -e "$BATS_TEST_TMPDIR/merge-was-called" ]
+    [ -e "$WORKTREE_DIR/.nono/profile.json" ]
 }
 
 @test "queue: usage mentions the merge queue" {
