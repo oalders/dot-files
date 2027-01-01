@@ -263,7 +263,7 @@ mkdir -p "$HOME/.local/share/toolsmith"
 #   - playwright: auto-enabled when e2e markers exist at repo top, or forced
 #     via --playwright for repos without markers yet.
 playwright_enabled=$playwright_forced
-if ((! playwright_enabled)); then
+if ((!playwright_enabled)); then
     for marker in \
         "$project_root/e2e" \
         "$project_root/tests/e2e" \
@@ -278,13 +278,13 @@ if ((! playwright_enabled)); then
 fi
 
 # Layer plugin toggles and the statusline on top of the static base settings
-# ({"sandbox":{"enabled":false}}). Worktree-local so it's covered by
-# --allow-cwd and regenerates on every launch. The statusLine block isn't
-# inherited from ~/.claude/settings.json because the sandbox can't read it,
-# so it's injected here; the script itself is granted via oalders.json's
+# ({"sandbox":{"enabled":false}}), passed to claude as a JSON string rather
+# than a file: claude refuses a --settings file unless it can examine every
+# ancestor dir, and the sandbox denies reads on /Users. The statusLine block
+# isn't inherited from ~/.claude/settings.json because the sandbox can't read
+# it, so it's injected here; the script itself is granted via oalders.json's
 # filesystem.read_file.
 base_settings="$HOME/.config/nono/claude-settings.json"
-session_settings="$PWD/.tmp/claude-settings.json"
 # Auto memory is off in the base settings; opt a repo in with
 # `git config --local nn.autoMemory true` (--local for the same reason as
 # nn.sandboxPolicy). ~/.claude is already writable via nolabs-ai/claude.
@@ -296,7 +296,7 @@ if [[ $(git config --local --type=bool --get nn.autoMemory 2>/dev/null) == true 
 fi
 chrome_json=$( ((chrome_enabled)) && echo true || echo false)
 playwright_json=$( ((playwright_enabled)) && echo true || echo false)
-jq --argjson chrome "$chrome_json" --argjson pw "$playwright_json" \
+session_settings=$(jq -c --argjson chrome "$chrome_json" --argjson pw "$playwright_json" \
     --argjson automemory "$auto_memory_json" \
     --arg statusline "bash $HOME/dot-files/claude/statusline-command.sh" \
     '. + {
@@ -305,15 +305,15 @@ jq --argjson chrome "$chrome_json" --argjson pw "$playwright_json" \
             "superpowers-chrome@superpowers-marketplace": $chrome
         }),
         statusLine: { type: "command", command: $statusline }
-    } + (if $automemory then { autoMemoryEnabled: true } else {} end)' "$base_settings" >"$session_settings"
+    } + (if $automemory then { autoMemoryEnabled: true } else {} end)' "$base_settings")
 
 enabled_mcps=()
 ((chrome_enabled)) && enabled_mcps+=("chrome")
 ((playwright_enabled)) && enabled_mcps+=("playwright")
 if ((${#enabled_mcps[@]} > 0)); then
-    settings_label="$session_settings (enabled: ${enabled_mcps[*]})"
+    settings_label="$base_settings (enabled: ${enabled_mcps[*]})"
 else
-    settings_label="$session_settings (browser MCPs disabled)"
+    settings_label="$base_settings (browser MCPs disabled)"
 fi
 
 echo "🗯️nn: using profile $profile_label" >&2
@@ -510,7 +510,7 @@ if [[ -f $fix_marker ]]; then
             break
         }
     done
-    if ((! user_prompt)) && [[ -n $pending_prompt ]]; then
+    if ((!user_prompt)) && [[ -n $pending_prompt ]]; then
         auto_prompt=("$pending_prompt")
         echo "🗯️nn: auto-running initial prompt: $pending_prompt" >&2
     fi

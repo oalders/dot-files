@@ -33,6 +33,11 @@ setup() {
     cd "$BATS_TEST_TMPDIR/work" || return
 }
 
+# The JSON string bin/nn passed to claude via --settings.
+session_settings() {
+    grep -Fx -A1 -m1 -- '--settings' "$BATS_TEST_TMPDIR/nono-argv" | tail -n1
+}
+
 # Install a stub nono-preflight at the absolute path bin/nn invokes it from
 # ($HOME/dot-files/bin/nono-preflight, isolated under the sandbox HOME). It
 # records the profile arg it received to $BATS_TEST_TMPDIR/preflight-profile
@@ -574,7 +579,7 @@ esac'
     #      so an unopened bind is Landlock-denied. nn opens the 9323-9342 block.
     run "$NN" --playwright
     [ "$status" -eq 0 ]
-    [ "$(jq -r '.enabledPlugins["playwright@claude-plugins-official"]' .tmp/claude-settings.json)" = "true" ]
+    [ "$(session_settings | jq -r '.enabledPlugins["playwright@claude-plugins-official"]')" = "true" ]
     # Exactly the 20-port block, no wider (over-opening needlessly widens the
     # sandbox) and no narrower (a missing port is a bind that still fails).
     [ "$(grep -Fxc -- "--open-port" "$BATS_TEST_TMPDIR/nono-argv")" -eq 20 ]
@@ -593,7 +598,7 @@ esac'
     echo 'export default {};' >playwright.config.js
     run "$NN"
     [ "$status" -eq 0 ]
-    [ "$(jq -r '.enabledPlugins["playwright@claude-plugins-official"]' .tmp/claude-settings.json)" = "true" ]
+    [ "$(session_settings | jq -r '.enabledPlugins["playwright@claude-plugins-official"]')" = "true" ]
     [ "$(grep -Fxc -- "--open-port" "$BATS_TEST_TMPDIR/nono-argv")" -eq 20 ]
     grep -Fxq -- "9323" "$BATS_TEST_TMPDIR/nono-argv"
 }
@@ -606,7 +611,7 @@ esac'
     [ "$status" -eq 0 ]
     # Guard against a vacuous pass on a missing argv dump.
     [ -f "$BATS_TEST_TMPDIR/nono-argv" ]
-    [ "$(jq -r '.enabledPlugins["playwright@claude-plugins-official"]' .tmp/claude-settings.json)" = "false" ]
+    [ "$(session_settings | jq -r '.enabledPlugins["playwright@claude-plugins-official"]')" = "false" ]
     [ "$(grep -Fxc -- "--open-port" "$BATS_TEST_TMPDIR/nono-argv")" -eq 0 ]
 }
 
@@ -921,7 +926,7 @@ seed_auto_memory_off() {
     git config --local nn.autoMemory true
     run "$NN"
     [ "$status" -eq 0 ]
-    jq -e '.autoMemoryEnabled == true' .tmp/claude-settings.json
+    session_settings | jq -e '.autoMemoryEnabled == true'
 }
 
 @test "bin/nn keeps the base auto memory setting by default" {
@@ -929,7 +934,7 @@ seed_auto_memory_off() {
     git init -q .
     run "$NN"
     [ "$status" -eq 0 ]
-    jq -e '.autoMemoryEnabled == false' .tmp/claude-settings.json
+    session_settings | jq -e '.autoMemoryEnabled == false'
 }
 
 @test "bin/nn ignores nn.autoMemory set in global git config" {
@@ -938,7 +943,7 @@ seed_auto_memory_off() {
     git config --global nn.autoMemory true
     run "$NN"
     [ "$status" -eq 0 ]
-    jq -e '.autoMemoryEnabled == false' .tmp/claude-settings.json
+    session_settings | jq -e '.autoMemoryEnabled == false'
 }
 
 @test "nn wires the gh wrapper's private-to-public guard" {
