@@ -100,6 +100,7 @@ These siblings are symlinked into `~/.config/nono/profiles/` but aren't mixed in
 | ------------------- | ------------------------------------------------------------------------------------- |
 | `oalders-ansible`   | `~/.local/share/pipx/venvs/ansible` (read; the full `ansible` pipx package's venv, which `~/.local/bin/ansible*` symlink into — the read grant is what lets them run; **not** `ansible-core`, which is a different pipx package name this setup doesn't use, see #991) and `~/.ansible/collections` (read; user-installed Galaxy collections install outside the venv). Filesystem only, no network — SSH egress to deploy targets stays out of scope. When a session's profile lists this mixin in its `extends`, `bin/nn` also sets `ANSIBLE_LOCAL_TEMP` to the worktree-local `.tmp` (covered by `--allow-cwd`) so ansible's controller `local_tmp` — where it stages module payloads, which can carry vault-decrypted secrets — needs no `~/.ansible/tmp` write grant and stays off the shared `/tmp/claude-<uid>` scratch base other concurrent sandboxes can read. (`local_tmp` holds files, not sockets, so the `sun_path` limit that forces the browser onto a short base doesn't apply; SSH ControlPersist sockets are a separate setting, `control_path_dir`/`~/.ansible/cp`, and out of scope for this net-free, egress-free mixin.) Opt-in because ansible is deploy-host tooling rarely used inside dev repos. |
 | `oalders-terraform` | `~/.terraform.d`, `~/.terraformrc` (read-only); `registry.terraform.io` (network)     |
+| `oalders-fastmail-net` | `api.fastmail.com` (network), for the MCP server `bin/claude-mcp-fastmail` registers |
 | `oalders-perl-test` | Open outbound network + unrestricted localhost ports (no `allow_domain`/`open_port` in its chain, so `nono why` likewise reports `network_allowed`), with `oalders-core` + `oalders-perl` grants and the full filesystem lockdown. For CPAN test suites needing live network or `Test::TCP`-style ephemeral ports. |
 | `oalders-open`      | Open outbound network (no `allow_domain` in its chain, so `nono why` reports `network_allowed`), with only `oalders-core` grants and the full filesystem lockdown. General-purpose permissive profile for non-Perl sessions that genuinely need unrestricted outbound. |
 
@@ -210,7 +211,7 @@ When claude or an MCP server can't reach something:
    - `filesystem.allow` — read+write directories
    - `filesystem.read_file` / `allow_file` — single files
    - `network.allow_domain` — HTTPS hosts (wildcards like `*.github.com` OK)
-3. Validate: `nono policy validate ~/.config/nono/profiles/<file>.json`
+3. Validate: `nono profile validate ~/.config/nono/profiles/<file>.json`
 4. Smoke-test from `$TMPDIR`, not `~/dot-files`. `--allow-cwd` inside this repo still triggers the `deny_shell_configs` group's overlap on the remaining shell configs (`bash_profile`, `profile`, etc.): `cd "${TMPDIR:-/tmp}" && nono run --profile oalders --allow-cwd -- true`. `bashrc` itself is exempted via `filesystem.bypass_protection` so `nono shell` and `nono run`-with-rc don't error on `~/.bashrc` → `~/dot-files/bashrc` — safe here because this repo is public and scanned for secrets.
 
 **Avoid broad allows on `~`, `~/.config`, `~/.local`, `~/.cache`** — they'll bring back the deny-overlap problem. Prefer specific subpaths.

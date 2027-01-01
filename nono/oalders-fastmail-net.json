@@ -1,0 +1,11 @@
+{
+  "meta": {
+    "name": "oalders-fastmail-net",
+    "description": "Egress to api.fastmail.com only, for sessions that use the server bin/claude-mcp-fastmail registers."
+  },
+  "network": {
+    "allow_domain": [
+      "api.fastmail.com"
+    ]
+  }
+}
