@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#
+# Register Fastmail's official MCP server with Claude Code for this project.
+# Authentication is OAuth: after running this, open /mcp in Claude Code and
+# sign in to the TPRF Fastmail account. No API token is stored in the repo.
+#
+# Scope is "local": the server is available only in this project, and only
+# to you (it is recorded in ~/.claude.json, not committed).
+
+set -euo pipefail
+
+claude mcp add --scope local --transport http fastmail https://api.fastmail.com/mcp
